@@ -110,26 +110,17 @@
 
               <h4 style="margin-bottom: 0.5rem;">{{ pkg.name }}</h4>
 
-              <!-- Features Points List (Matching Mobile App) -->
+              <!-- Features Points List (Matching Mobile App - Open by Default) -->
               <div v-if="getFeatures(pkg.description).length > 0" class="features-box">
                 <div
-                  v-for="(item, idx) in (expandedPackages[pkg.id] ? getFeatures(pkg.description) : getFeatures(pkg.description).slice(0, 1))"
+                  v-for="(item, idx) in getFeatures(pkg.description)"
                   :key="idx"
                   class="feature-item-row"
                 >
                   <svg class="feature-check-icon" width="14" height="14" viewBox="0 0 20 20" fill="#10B981">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                   </svg>
-                  <span class="feature-item-text">
-                    {{ item }}
-                    <span
-                      v-if="getFeatures(pkg.description).length > 1 && (expandedPackages[pkg.id] ? idx === getFeatures(pkg.description).length - 1 : idx === 0)"
-                      class="read-more-toggle"
-                      @click.stop="togglePackageExpand(pkg.id)"
-                    >
-                      {{ expandedPackages[pkg.id] ? '  Read Less...' : '  Read More...' }}
-                    </span>
-                  </span>
+                  <span class="feature-item-text">{{ item }}</span>
                 </div>
               </div>
               <p v-else-if="pkg.description" class="text-muted" style="font-size: 0.85rem; line-height: 1.6; margin-bottom: 1rem;">
@@ -206,26 +197,17 @@
 
               <h4 style="margin-bottom: 0.5rem;">{{ pkg.name }}</h4>
 
-              <!-- Features Points List (Matching Mobile App) -->
+              <!-- Features Points List (Matching Mobile App - Open by Default) -->
               <div v-if="getFeatures(pkg.description).length > 0" class="features-box">
                 <div
-                  v-for="(item, idx) in (expandedPackages[pkg.id] ? getFeatures(pkg.description) : getFeatures(pkg.description).slice(0, 1))"
+                  v-for="(item, idx) in getFeatures(pkg.description)"
                   :key="idx"
                   class="feature-item-row"
                 >
                   <svg class="feature-check-icon" width="14" height="14" viewBox="0 0 20 20" fill="#10B981">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                   </svg>
-                  <span class="feature-item-text">
-                    {{ item }}
-                    <span
-                      v-if="getFeatures(pkg.description).length > 1 && (expandedPackages[pkg.id] ? idx === getFeatures(pkg.description).length - 1 : idx === 0)"
-                      class="read-more-toggle"
-                      @click.stop="togglePackageExpand(pkg.id)"
-                    >
-                      {{ expandedPackages[pkg.id] ? '  Read Less...' : '  Read More...' }}
-                    </span>
-                  </span>
+                  <span class="feature-item-text">{{ item }}</span>
                 </div>
               </div>
               <p v-else-if="pkg.description" class="text-muted" style="font-size: 0.85rem; line-height: 1.6; margin-bottom: 1rem;">
@@ -275,7 +257,6 @@ export default {
       activeCategory: 'all', // 'all', 'carwash', 'home_cleaning'
       activeSubFilter: 'all',
       searchQuery: '',
-      expandedPackages: {},
     };
   },
   watch: {
@@ -599,13 +580,6 @@ export default {
       }
     },
 
-    togglePackageExpand(id) {
-      this.expandedPackages = {
-        ...this.expandedPackages,
-        [id]: !this.expandedPackages[id],
-      };
-    },
-
     getFeatures(desc) {
       if (!desc) return [];
       let lines = desc.split(/\r?\n|•/);
@@ -710,21 +684,5 @@ export default {
 
 :global([data-theme="light"]) .feature-item-text {
   color: #334155;
-}
-
-.read-more-toggle {
-  color: #ef4444;
-  font-size: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
-  margin-left: 6px;
-  white-space: nowrap;
-  user-select: none;
-  transition: opacity 0.2s;
-}
-
-.read-more-toggle:hover {
-  text-decoration: underline;
-  opacity: 0.85;
 }
 </style>
