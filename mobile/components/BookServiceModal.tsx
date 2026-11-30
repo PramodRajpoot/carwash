@@ -48,6 +48,7 @@ interface ServicePkg {
   vehicle_type: string;
   is_addon: boolean;
   custom_badge?: string;
+  addons?: ServicePkg[];
 }
 
 interface SlotItem {
@@ -393,16 +394,18 @@ export default function BookServiceModal({
     );
   }, [packages, selectedVehicle]);
 
-  // Filter addon packages matching vehicle
+  // Only offer add-ons explicitly attached to the selected package.
   const availableAddons = useMemo(() => {
-    if (!selectedVehicle) {
-      return packages.filter((p) => p.is_addon);
-    }
+    const basePackage = packages.find((p) => p.id === selectedPackageId);
+    const linked = (basePackage?.addons || []).filter((p) => p.is_addon);
+    if (!selectedVehicle) return linked;
     const vt = selectedVehicle.vehicle_type?.toLowerCase();
-    return packages.filter(
-      (p) => p.is_addon && (p.vehicle_type?.toLowerCase() === vt || p.vehicle_type === 'all')
-    );
-  }, [packages, selectedVehicle]);
+    return linked.filter((p) => p.vehicle_type?.toLowerCase() === vt || p.vehicle_type === 'all');
+  }, [packages, selectedVehicle, selectedPackageId]);
+
+  useEffect(() => {
+    setSelectedAddonIds([]);
+  }, [selectedPackageId, selectedVehicle?.id]);
 
   // Auto-select first available package when vehicle changes
   useEffect(() => {

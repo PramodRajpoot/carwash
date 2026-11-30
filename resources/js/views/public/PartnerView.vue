@@ -1,16 +1,7 @@
 <template>
   <div>
     <!-- Partner Page Hero Slider -->
-    <section class="partner-hero" style="position:relative;overflow:hidden;min-height:70vh;display:flex;align-items:center;background:var(--bg-primary)">
-      <template v-if="banners.length">
-        <div v-for="(banner,index) in banners" :key="banner.id" style="position:absolute;inset:0;background-position:center;background-size:cover;transition:opacity 1s ease" :style="{backgroundImage:'url('+banner.image_path+')',opacity:currentBannerIndex===index?1:0}"></div>
-      </template>
-      <div v-else style="position:absolute;inset:0;background:url('/images/hero.png') center/cover no-repeat"></div>
-      <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,17,32,.88),rgba(11,17,32,.25));z-index:2"></div>
-      <div v-if="banners.length>1" style="position:absolute;bottom:24px;left:0;width:100%;display:flex;justify-content:center;gap:10px;z-index:20">
-        <button v-for="(banner,index) in banners" :key="'dot-'+banner.id" @click="goToBanner(index)" aria-label="Show slide" style="width:12px;height:12px;border-radius:50%;border:0;padding:0;cursor:pointer" :style="{background:index===currentBannerIndex?'var(--accent-cyan)':'rgba(255,255,255,.45)',transform:index===currentBannerIndex?'scale(1.25)':'none'}"></button>
-      </div>
-    </section>
+    <ResponsiveBannerSlider :banners="banners" :active-index="currentBannerIndex" label="Franchise opportunity banners" @select="currentBannerIndex = $event" />
 
     <!-- Why Partner With Us Section -->
     <section class="section" style="background: var(--bg-secondary); padding: 4rem 0;">
@@ -412,9 +403,11 @@
 </template>
 
 <script>
+import ResponsiveBannerSlider from '@/components/ResponsiveBannerSlider.vue';
 import axios from 'axios';
 export default {
   name: 'PartnerView',
+  components: { ResponsiveBannerSlider },
   data() {
     return {
       submitted: false,

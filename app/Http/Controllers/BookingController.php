@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use App\Models\Booking;
 use App\Models\Slot;
 use App\Models\ServicePackage;
@@ -283,7 +284,7 @@ class BookingController extends Controller
             'payment_method' => 'required|string|in:online,cod',
             'coupon_code' => 'nullable|string',
             'addon_ids' => 'nullable|array',
-            'addon_ids.*' => 'exists:service_packages,id',
+            'addon_ids.*' => ['integer', 'distinct', Rule::exists('service_packages', 'id')->where('is_addon', true), Rule::exists('service_package_addons', 'addon_id')->where('package_id', (int) $request->input('package_id'))],
             'use_epoints' => 'nullable|boolean',
             'use_earning_money' => 'nullable|boolean',
             'payment_type' => 'nullable|string|in:full,partial',

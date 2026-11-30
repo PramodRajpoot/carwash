@@ -845,18 +845,9 @@ export default {
       return carOnly.filter(p => p.vehicle_type === v.vehicle_type || p.vehicle_type === 'all');
     },
     addonPackages() {
-      if (!this.selectedBasePlan) return [];
-      // 1. If the selected service has attached addons in DB:
-      if (this.selectedBasePlan.addons && this.selectedBasePlan.addons.length > 0) {
-        return this.selectedBasePlan.addons;
-      }
-      // 2. Otherwise return matching add-on services
-      if (this.bookingCategory === 'home_cleaning' || this.isHomeCleaningPkg(this.selectedBasePlan)) {
-        return this.packages.filter(p => p.is_addon && this.isHomeCleaningPkg(p));
-      }
-      const v = this.bf.vehicle_id ? this.vehicles.find(vh => vh.id == this.bf.vehicle_id) : null;
-      const vType = v ? v.vehicle_type : this.selectedBasePlan.vehicle_type;
-      return this.packages.filter(p => p.is_addon && !this.isHomeCleaningPkg(p) && (!vType || p.vehicle_type === 'all' || p.vehicle_type === vType));
+      // An empty package mapping means no add-ons, never all vehicle add-ons.
+      const linked = this.selectedBasePlan?.addons;
+      return Array.isArray(linked) ? linked.filter(p => p.is_addon) : [];
     },
     selectedAddons() {
       const allAddons = [...this.packages];

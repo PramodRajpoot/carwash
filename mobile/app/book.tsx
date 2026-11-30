@@ -302,7 +302,7 @@ export default function BookScreen() {
         }
         return pkg.addons;
       }
-      return availableAddons;
+      return [];
     },
     [availableAddons, isHomeCleaning]
   );
