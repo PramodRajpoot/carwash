@@ -238,9 +238,19 @@ export default {
     },
   },
   computed: {
-    // Dynamic home cleaning service type sub-filters (only types having packages)
+    // All active one-time main services (excluding addons and subscription passes)
+    oneTimeServices() {
+      return this.packages.filter(
+        p =>
+          !p.is_addon &&
+          !p.is_subscription &&
+          (Number(p.frequency_days || 0) < 30 || Number(p.max_bookings || 1) <= 1)
+      );
+    },
+
+    // Dynamic home cleaning service type sub-filters (only types having one-time services)
     homeSubFilters() {
-      const homePkgs = this.packages.filter(p => !p.is_addon && this.isHomeCleaning(p));
+      const homePkgs = this.oneTimeServices.filter(p => this.isHomeCleaning(p));
       const list = [{ label: 'All Types', value: 'all' }];
       const addedCodes = new Set();
 
@@ -281,9 +291,9 @@ export default {
       return list;
     },
 
-    // Dynamic carwash / vehicle service type sub-filters (only types having packages)
+    // Dynamic carwash / vehicle service type sub-filters (only types having one-time services)
     carwashSubFilters() {
-      const carPkgs = this.packages.filter(p => !p.is_addon && !this.isHomeCleaning(p));
+      const carPkgs = this.oneTimeServices.filter(p => !this.isHomeCleaning(p));
       const list = [{ label: 'All Vehicles', value: 'all' }];
       const addedCodes = new Set();
 
@@ -337,12 +347,7 @@ export default {
     },
 
     counts() {
-      const main = this.packages.filter(
-        p =>
-          !p.is_addon &&
-          !p.is_subscription &&
-          (Number(p.frequency_days || 0) < 30 || Number(p.max_bookings || 1) <= 1)
-      );
+      const main = this.oneTimeServices;
       return {
         all: main.length,
         carwash: main.filter(p => !this.isHomeCleaning(p)).length,
@@ -351,13 +356,7 @@ export default {
     },
 
     filteredServices() {
-      const services = this.packages.filter(
-        p =>
-          !p.is_addon &&
-          !p.is_subscription &&
-          (Number(p.frequency_days || 0) < 30 || Number(p.max_bookings || 1) <= 1)
-      );
-      return this.filterList(services);
+      return this.filterList(this.oneTimeServices);
     },
 
     filteredMonthlyPackages() {
@@ -375,12 +374,12 @@ export default {
     isHomeCleaning(pkg) {
       if (!pkg) return false;
       const cName = (pkg.category?.name || pkg.category_name || '').toLowerCase();
+      if (cName.includes('car') || cName.includes('wash')) return false;
+      if (cName.includes('home')) return true;
       const vt = (pkg.vehicle_type || '').toLowerCase();
       const name = (pkg.name || '').toLowerCase();
       return (
-        cName.includes('home') ||
         vt.includes('sofa') ||
-        vt.includes('seator') ||
         vt === 'home' ||
         name.includes('sofa') ||
         name.includes('home clean')

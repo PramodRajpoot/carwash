@@ -52,14 +52,19 @@ Route::get('/auth/google/callback', [App\Http\Controllers\GoogleAuthController::
 Route::get('/categories', [BookingController::class, 'getCategories']);
 Route::get('/service-types', function(\Illuminate\Http\Request $request) {
     $query = \App\Models\ServiceType::where('status', 'active');
+    $serviceFilter = function($q) {
+        $q->where('is_addon', 0)
+          ->where('is_subscription', 0)
+          ->where(function($sub) {
+              $sub->where('frequency_days', '<', 30)
+                  ->orWhereNull('frequency_days')
+                  ->orWhere('max_bookings', '<=', 1);
+          });
+    };
     if ($request->boolean('has_services')) {
-        $query->whereHas('packages', function($q) {
-            $q->where('is_addon', 0);
-        });
+        $query->whereHas('packages', $serviceFilter);
     }
-    return response()->json($query->withCount(['packages' => function($q) {
-        $q->where('is_addon', 0);
-    }])->get());
+    return response()->json($query->withCount(['packages' => $serviceFilter])->get());
 });
 Route::get('/packages', [BookingController::class, 'getPackages']);
 Route::get('/centers',  [BookingController::class, 'getCenters']);
