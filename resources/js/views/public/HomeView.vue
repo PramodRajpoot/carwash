@@ -1,20 +1,7 @@
 <template>
   <div>
     <!-- Hero / Banner -->
-    <section class="hero" style="position: relative; overflow: hidden; display: flex; align-items: center; min-height: 70vh;">
-      <!-- Background Slider -->
-      <div v-if="banners && banners.length > 0">
-        <div v-for="(banner, index) in banners" :key="banner.id" class="hero-bg" 
-             :style="{ backgroundImage: 'url(' + banner.image_path + ')', opacity: currentBannerIndex === index ? 1 : 0, transition: 'opacity 1s ease-in-out' }">
-        </div>
-      </div>
-      <div v-else class="hero-bg" style="background-image: url('/images/hero.png');"></div>
-
-      <!-- Slider Controls -->
-      <div v-if="banners && banners.length > 1" class="slider-controls">
-        <button v-for="(banner, index) in banners" :key="index" @click="currentBannerIndex = index; resetSliderInterval()" class="dot-btn" :class="{ active: currentBannerIndex === index }"></button>
-      </div>
-    </section>
+    <ResponsiveBannerSlider :banners="banners" :active-index="currentBannerIndex" label="Home page banners" @select="currentBannerIndex = $event" />
 
     <!-- Offers & Coupons Ticker -->
     <div v-if="offers.length > 0" class="offers-ticker">
@@ -563,11 +550,13 @@
 </template>
 
 <script>
+import ResponsiveBannerSlider from '@/components/ResponsiveBannerSlider.vue';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 
 export default {
   name: 'HomeView',
+  components: { ResponsiveBannerSlider },
   computed: {
     // Show only regular one-time services (exclude addons and monthly packages)
     filteredServices() {
@@ -744,7 +733,6 @@ export default {
         const response = await fetch('/api/banners');
         if (response.ok) {
           this.banners = await response.json();
-          this.startBannerSlider();
         }
       } catch (error) {
         console.error('Failed to fetch banners:', error);
