@@ -109,11 +109,17 @@ class AdminController extends Controller
                 'status'             => 'active',
             ]);
         } elseif ($request->role === 'washer') {
-            Washer::create([
+            $washer = Washer::create([
                 'user_id'       => $user->id,
                 'franchisee_id' => $request->franchisee_id,
                 'status'        => $request->status === 'suspended' ? 'inactive' : 'active',
             ]);
+
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\WasherWelcomeMail($washer));
+            } catch (\Throwable $e) {
+                Log::warning('Washer welcome email could not be sent: ' . $e->getMessage());
+            }
         }
 
         return response()->json([

@@ -38,7 +38,11 @@ class SendWelcomeEmailJob implements ShouldQueue
      */
     public function handle(): void
     {
-        Mail::to($this->user->email)->send(new WelcomeCustomerMail($this->user));
+        if ($this->user->role === 'washer') {
+            Mail::to($this->user->email)->send(new \App\Mail\WasherWelcomeMail($this->user));
+        } else {
+            Mail::to($this->user->email)->send(new WelcomeCustomerMail($this->user));
+        }
     }
 
     /**

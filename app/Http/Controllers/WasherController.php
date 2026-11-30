@@ -10,6 +10,9 @@ use App\Models\Booking;
 use App\Models\WalletTransaction;
 use App\Models\NotificationLog;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+use App\Mail\WasherWelcomeMail;
 use Carbon\Carbon;
 
 class WasherController extends Controller
@@ -68,6 +71,12 @@ class WasherController extends Controller
             'status'        => $request->status,
             'notes'         => $request->notes,
         ]);
+
+        try {
+            Mail::to($user->email)->send(new WasherWelcomeMail($washer));
+        } catch (\Throwable $e) {
+            Log::warning('Washer welcome email could not be sent: ' . $e->getMessage());
+        }
 
         return response()->json([
             'status'  => 'success',
