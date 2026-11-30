@@ -32,7 +32,7 @@
                     <tr>
                         <td style="padding:32px;">
                             <p style="margin:0 0 16px; color:#0f172a; font-size:16px; font-weight:600;">
-                                Hello Partner! A new doorstep wash has been scheduled for your center.
+                                Hello {{ $franchisee->user->name ?? $franchisee->center_name ?? 'Partner' }}! A new doorstep wash has been scheduled for your center.
                             </p>
 
                             <!-- Operational Action Notice -->

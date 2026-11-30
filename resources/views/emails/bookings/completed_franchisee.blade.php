@@ -32,7 +32,7 @@
                     <tr>
                         <td style="padding:32px;">
                             <p style="margin:0 0 16px; color:#0f172a; font-size:16px; font-weight:600;">
-                                Great job! Order #CW-{{ $booking->id }} has been successfully completed and verified by your washer.
+                                Hello {{ $franchisee->user->name ?? $franchisee->center_name ?? 'Partner' }}! Order #CW-{{ $booking->id }} has been successfully completed and verified by your washer.
                             </p>
 
                             <!-- Order Details Table -->
