@@ -90,8 +90,8 @@
                 <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
                   🏠 {{ formatServiceType(pkg) }}
                 </span>
-                <span v-else class="badge badge-cyan" style="text-transform: uppercase;">
-                  🚗 {{ pkg.vehicle_type }}
+                <span v-else class="badge badge-cyan">
+                  🚗 {{ formatServiceType(pkg) }}
                 </span>
 
                 <span class="badge badge-violet">One-Time</span>
@@ -161,8 +161,8 @@
                 <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
                   🏠 {{ formatServiceType(pkg) }}
                 </span>
-                <span v-else class="badge badge-cyan" style="text-transform: uppercase;">
-                  🚗 {{ pkg.vehicle_type }}
+                <span v-else class="badge badge-cyan">
+                  🚗 {{ formatServiceType(pkg) }}
                 </span>
 
                 <span class="badge badge-emerald">Subscription Pass</span>
@@ -219,38 +219,108 @@ export default {
     return {
       packages: [],
       categories: [],
+      serviceTypes: [],
       wishlistIds: [],
       loading: true,
       activeCategory: 'all', // 'all', 'carwash', 'home_cleaning'
       activeSubFilter: 'all',
       searchQuery: '',
-      vehicleFilters: [
-        { label: 'All Vehicles', value: 'all' },
-        { label: 'Hatchback', value: 'hatchback' },
-        { label: 'Sedan', value: 'sedan' },
-        { label: 'SUV', value: 'suv' },
-        { label: 'Commercial', value: 'commercial' },
-        { label: 'Bus', value: 'bus' },
-        { label: 'Volvo Bus', value: 'volvo_bus' },
-      ],
     };
   },
+  watch: {
+    currentSubFilters(newFilters) {
+      if (this.activeSubFilter !== 'all') {
+        const exists = newFilters.some(f => (f.value || '').toLowerCase() === this.activeSubFilter.toLowerCase());
+        if (!exists) {
+          this.activeSubFilter = 'all';
+        }
+      }
+    },
+  },
   computed: {
-    // Dynamic home cleaning service type sub-filters
+    // Dynamic home cleaning service type sub-filters (only types having packages)
     homeSubFilters() {
-      const types = new Set();
-      this.packages.forEach(p => {
-        if (this.isHomeCleaning(p) && p.vehicle_type && p.vehicle_type !== 'all' && p.vehicle_type !== 'home') {
-          types.add(p.vehicle_type);
+      const homePkgs = this.packages.filter(p => !p.is_addon && this.isHomeCleaning(p));
+      const list = [{ label: 'All Types', value: 'all' }];
+      const addedCodes = new Set();
+
+      if (Array.isArray(this.serviceTypes)) {
+        this.serviceTypes.forEach(st => {
+          if (st.status === 'active' || !st.status) {
+            const code = (st.code || '').toLowerCase();
+            if (code && code !== 'all') {
+              const count = homePkgs.filter(p => (p.vehicle_type || '').toLowerCase() === code).length;
+              if (count > 0 && !addedCodes.has(code)) {
+                addedCodes.add(code);
+                list.push({
+                  label: st.name,
+                  value: st.code,
+                  count,
+                });
+              }
+            }
+          }
+        });
+      }
+
+      homePkgs.forEach(p => {
+        const code = (p.vehicle_type || '').toLowerCase();
+        if (code && code !== 'all' && code !== 'home' && !addedCodes.has(code)) {
+          addedCodes.add(code);
+          const count = homePkgs.filter(pkg => (pkg.vehicle_type || '').toLowerCase() === code).length;
+          if (count > 0) {
+            list.push({
+              label: this.formatHomeType(code),
+              value: code,
+              count,
+            });
+          }
         }
       });
-      const list = [{ label: 'All Types', value: 'all' }];
-      types.forEach(t => {
-        list.push({
-          label: this.formatHomeType(t),
-          value: t,
+
+      return list;
+    },
+
+    // Dynamic carwash / vehicle service type sub-filters (only types having packages)
+    carwashSubFilters() {
+      const carPkgs = this.packages.filter(p => !p.is_addon && !this.isHomeCleaning(p));
+      const list = [{ label: 'All Vehicles', value: 'all' }];
+      const addedCodes = new Set();
+
+      if (Array.isArray(this.serviceTypes)) {
+        this.serviceTypes.forEach(st => {
+          if (st.status === 'active' || !st.status) {
+            const code = (st.code || '').toLowerCase();
+            if (code && code !== 'all') {
+              const count = carPkgs.filter(p => (p.vehicle_type || '').toLowerCase() === code).length;
+              if (count > 0 && !addedCodes.has(code)) {
+                addedCodes.add(code);
+                list.push({
+                  label: st.name,
+                  value: st.code,
+                  count,
+                });
+              }
+            }
+          }
         });
+      }
+
+      carPkgs.forEach(p => {
+        const code = (p.vehicle_type || '').toLowerCase();
+        if (code && code !== 'all' && code !== 'home' && !addedCodes.has(code)) {
+          addedCodes.add(code);
+          const count = carPkgs.filter(pkg => (pkg.vehicle_type || '').toLowerCase() === code).length;
+          if (count > 0) {
+            list.push({
+              label: this.formatVehicleType(code),
+              value: code,
+              count,
+            });
+          }
+        }
       });
+
       return list;
     },
 
@@ -258,7 +328,12 @@ export default {
       if (this.activeCategory === 'home_cleaning') {
         return this.homeSubFilters;
       }
-      return this.vehicleFilters;
+      if (this.activeCategory === 'carwash') {
+        return this.carwashSubFilters;
+      }
+      const carFilters = this.carwashSubFilters;
+      const homeFilters = this.homeSubFilters.filter(h => h.value !== 'all');
+      return [...carFilters, ...homeFilters];
     },
 
     counts() {
@@ -320,7 +395,16 @@ export default {
         }
         return pkg.category?.name || 'Home Cleaning';
       }
-      return (pkg.vehicle_type || 'Vehicle').toUpperCase().replace(/_/g, ' ');
+      const code = (pkg.vehicle_type || '').toLowerCase();
+      const matched = Array.isArray(this.serviceTypes)
+        ? this.serviceTypes.find(st => (st.code || '').toLowerCase() === code)
+        : null;
+      return matched ? matched.name : this.formatVehicleType(pkg.vehicle_type || 'Vehicle');
+    },
+
+    formatVehicleType(vt) {
+      if (!vt) return '';
+      return vt.replace(/[_-]+/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
     },
 
     formatHomeType(vt) {
@@ -351,7 +435,9 @@ export default {
 
         // Sub-filter check
         if (this.activeSubFilter !== 'all') {
-          if (p.vehicle_type !== this.activeSubFilter && p.vehicle_type !== 'all') {
+          const target = (this.activeSubFilter || '').toLowerCase();
+          const pvt = (p.vehicle_type || '').toLowerCase();
+          if (pvt !== target && pvt !== 'all') {
             return false;
           }
         }
@@ -485,9 +571,10 @@ export default {
     }
 
     try {
-      const [pkRes, catRes] = await Promise.allSettled([
+      const [pkRes, catRes, stRes] = await Promise.allSettled([
         axios.get('/api/packages'),
         axios.get('/api/categories'),
+        axios.get('/api/service-types'),
       ]);
 
       if (pkRes.status === 'fulfilled') {
@@ -495,6 +582,9 @@ export default {
       }
       if (catRes.status === 'fulfilled') {
         this.categories = catRes.value.data || [];
+      }
+      if (stRes.status === 'fulfilled') {
+        this.serviceTypes = stRes.value.data || [];
       }
     } catch (e) {
       console.error('Error fetching services:', e);

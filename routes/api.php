@@ -50,7 +50,17 @@ Route::get('/auth/google/callback', [App\Http\Controllers\GoogleAuthController::
 
 // Public service data
 Route::get('/categories', [BookingController::class, 'getCategories']);
-Route::get('/service-types', function() { return response()->json(\App\Models\ServiceType::where('status', 'active')->get()); });
+Route::get('/service-types', function(\Illuminate\Http\Request $request) {
+    $query = \App\Models\ServiceType::where('status', 'active');
+    if ($request->boolean('has_services')) {
+        $query->whereHas('packages', function($q) {
+            $q->where('is_addon', 0);
+        });
+    }
+    return response()->json($query->withCount(['packages' => function($q) {
+        $q->where('is_addon', 0);
+    }])->get());
+});
 Route::get('/packages', [BookingController::class, 'getPackages']);
 Route::get('/centers',  [BookingController::class, 'getCenters']);
 Route::get('/offers',   [BookingController::class, 'getOffers']);

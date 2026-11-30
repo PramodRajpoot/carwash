@@ -534,26 +534,55 @@ export default function ServicesScreen() {
       ];
     }
 
+    // Build dynamic vehicle options based on serviceTypes & actual packages
+    const carTypeMap = new Map<string, { label: string; value: string; icon: string; count: number }>();
+    const carPkgs = basePkgs.filter((p) => !(p.category?.name || p.category_name || '').toLowerCase().includes('home'));
+
+    // 1. From serviceTypes API
+    serviceTypes.forEach((st) => {
+      if (st.status === 'active' || !st.status) {
+        const code = (st.code || '').toLowerCase();
+        if (code && code !== 'all') {
+          const count = carPkgs.filter((p) => (p.vehicle_type || '').toLowerCase() === code).length;
+          if (count > 0) {
+            carTypeMap.set(code, {
+              label: st.name,
+              value: code,
+              icon: getTypeIcon(code),
+              count,
+            });
+          }
+        }
+      }
+    });
+
+    // 2. From actual carPkgs in case any types not in serviceTypes table
+    carPkgs.forEach((p) => {
+      const code = (p.vehicle_type || '').toLowerCase();
+      if (code && code !== 'all' && code !== 'home' && !carTypeMap.has(code)) {
+        const count = carPkgs.filter((item) => (item.vehicle_type || '').toLowerCase() === code).length;
+        if (count > 0) {
+          carTypeMap.set(code, {
+            label: formatTypeName(code),
+            value: code,
+            icon: getTypeIcon(code),
+            count,
+          });
+        }
+      }
+    });
+
+    const carOptions = Array.from(carTypeMap.values());
+
     if (isCarCategory) {
-      // Carwash Sub-filters: Hatchback, Sedan, SUV, Commercial, Bus, Volvo Bus
-      return VEHICLE_FILTERS.map((vf) => {
-        const count =
-          vf.value === 'all'
-            ? basePkgs.length
-            : basePkgs.filter((p) => (p.vehicle_type || '').toLowerCase() === vf.value.toLowerCase()).length;
-        return {
-          ...vf,
-          count,
-        };
-      });
+      // Carwash Sub-filters: dynamic list of vehicle types that have services
+      return [
+        { label: 'All Vehicles', value: 'all', icon: 'sparkles-outline', count: carPkgs.length },
+        ...carOptions,
+      ];
     }
 
-    // "All Services" category: show All, followed by Vehicle types, followed by Home types
-    const carOptions = VEHICLE_FILTERS.filter((vf) => vf.value !== 'all').map((vf) => ({
-      ...vf,
-      count: basePkgs.filter((p) => (p.vehicle_type || '').toLowerCase() === vf.value.toLowerCase()).length,
-    }));
-
+    // "All Services" category: show All, followed by Vehicle types with services, followed by Home types with services
     const homeTypes = new Set<string>();
     const homeOptions: Array<{ label: string; value: string; icon: string; count: number }> = [];
 
@@ -566,12 +595,14 @@ export default function ServicesScreen() {
           const st = serviceTypes.find((t) => t.code?.toLowerCase() === code);
           const label = st ? st.name : formatTypeName(code);
           const count = basePkgs.filter((item) => (item.vehicle_type || '').toLowerCase() === code).length;
-          homeOptions.push({
-            label,
-            value: code,
-            icon: 'bed-outline',
-            count,
-          });
+          if (count > 0) {
+            homeOptions.push({
+              label,
+              value: code,
+              icon: 'bed-outline',
+              count,
+            });
+          }
         }
       });
 
@@ -585,6 +616,16 @@ export default function ServicesScreen() {
   const activeSubFilterLabel = useMemo(() => {
     const found = dynamicFilterOptions.find((f) => f.value.toLowerCase() === activeSubFilter.toLowerCase());
     return found ? found.label : formatTypeName(activeSubFilter);
+  }, [dynamicFilterOptions, activeSubFilter]);
+
+  // If activeSubFilter is not in dynamic options (e.g. has 0 services), revert to 'all'
+  useEffect(() => {
+    if (activeSubFilter !== 'all') {
+      const exists = dynamicFilterOptions.some((f) => f.value.toLowerCase() === activeSubFilter.toLowerCase());
+      if (!exists) {
+        setActiveSubFilter('all');
+      }
+    }
   }, [dynamicFilterOptions, activeSubFilter]);
 
   // Filtered packages
