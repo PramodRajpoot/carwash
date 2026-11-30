@@ -27,9 +27,11 @@
                     <!-- ═══ Header Banner ═══ -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 50%, #8b5cf6 100%); padding:48px 40px 40px; text-align:center;">
-                            <!-- Car wash icon -->
+                            <!-- Cleanatdoorstep Logo -->
                             <div style="margin-bottom:20px;">
-                                <img src="{{ $message->embed(public_path('logo.png')) }}" alt="Cleanatdoorstep" width="100" height="100" style="display:inline-block; background:rgba(255,255,255,0.9); border-radius:16px; padding:10px;">
+                                <div style="display:inline-block; background:#ffffff; border-radius:16px; padding:12px 20px; box-shadow:0 4px 16px rgba(0,0,0,0.12);">
+                                    <img src="{{ rtrim(config('app.url'), '/') }}/logo.png" alt="Cleanatdoorstep" width="130" style="display:block; max-width:130px; height:auto; border:0; outline:none; text-decoration:none;">
+                                </div>
                             </div>
                             <h1 style="margin:0 0 8px; color:#ffffff; font-size:28px; font-weight:700; letter-spacing:-0.5px;">
                                 Your Login OTP

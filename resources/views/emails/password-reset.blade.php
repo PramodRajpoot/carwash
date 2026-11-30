@@ -19,11 +19,9 @@
                     <tr>
                         <td style="background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 50%, #8b5cf6 100%); padding:40px 40px 36px; text-align:center;">
                             <div style="margin-bottom:16px;">
-                                @if(file_exists(public_path('logo.png')))
-                                    <img src="{{ $message->embed(public_path('logo.png')) }}" alt="Cleanatdoorstep" width="80" height="80" style="display:inline-block; background:rgba(255,255,255,0.95); border-radius:14px; padding:8px;">
-                                @else
-                                    <div style="display:inline-block; width:64px; height:64px; line-height:64px; border-radius:14px; background:rgba(255,255,255,0.2); font-size:32px;">🔑</div>
-                                @endif
+                                <div style="display:inline-block; background:#ffffff; border-radius:16px; padding:10px 18px; box-shadow:0 4px 16px rgba(0,0,0,0.12);">
+                                    <img src="{{ rtrim(config('app.url'), '/') }}/logo.png" alt="Cleanatdoorstep" width="120" style="display:block; max-width:120px; height:auto; border:0; outline:none; text-decoration:none;">
+                                </div>
                             </div>
                             <h1 style="margin:0 0 6px; color:#ffffff; font-size:26px; font-weight:700; letter-spacing:-0.5px;">
                                 Password Reset Request
