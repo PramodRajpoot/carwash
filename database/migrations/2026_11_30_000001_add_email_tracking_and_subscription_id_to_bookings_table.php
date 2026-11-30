@@ -40,6 +40,7 @@ return new class extends Migration
             if (Schema::hasColumn('bookings', 'slot_reminder_sent_at')) {
                 $table->dropColumn('slot_reminder_sent_at');
             }
+            
             if (Schema::hasColumn('bookings', 'completion_email_sent_at')) {
                 $table->dropColumn('completion_email_sent_at');
             }
