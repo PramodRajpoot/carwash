@@ -83,9 +83,14 @@
         <div v-if="loading" class="text-center text-muted" style="padding: 3rem;">Loading services...</div>
         
         <div v-else class="grid grid-3 gap-3">
-          <div v-for="pkg in filteredServices" :key="pkg.id" class="glass-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div
+            v-for="pkg in paginatedServices"
+            :key="pkg.id"
+            class="glass-card"
+            style="display: flex; flex-direction: column; justify-content: space-between; padding: 1.25rem;"
+          >
             <div>
-              <div class="flex justify-between items-center" style="margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.35rem;">
+              <div class="flex justify-between items-center" style="margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.35rem;">
                 <!-- Category/Vehicle Badge -->
                 <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
                   🏠 {{ formatServiceType(pkg) }}
@@ -108,7 +113,7 @@
                 </button>
               </div>
 
-              <h4 style="margin-bottom: 0.5rem;">{{ pkg.name }}</h4>
+              <h4 style="margin-bottom: 0.4rem;">{{ pkg.name }}</h4>
 
               <!-- Features Points List (Matching Mobile App - Open by Default) -->
               <div v-if="getFeatures(pkg.description).length > 0" class="features-box">
@@ -123,13 +128,13 @@
                   <span class="feature-item-text">{{ item }}</span>
                 </div>
               </div>
-              <p v-else-if="pkg.description" class="text-muted" style="font-size: 0.85rem; line-height: 1.6; margin-bottom: 1rem;">
+              <p v-else-if="pkg.description" class="text-muted" style="font-size: 0.85rem; line-height: 1.5; margin-bottom: 0.35rem;">
                 {{ pkg.description }}
               </p>
             </div>
 
-            <div>
-              <div class="flex justify-between items-center" style="margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+            <div style="margin-top: 0.35rem;">
+              <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
                 <div>
                   <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan);">₹{{ pkg.price }}</span>
                 </div>
@@ -137,10 +142,59 @@
                   Book Now →
                 </button>
               </div>
-              <div v-if="pkg.max_bookings > 1" class="text-muted" style="font-size: 0.75rem; margin-top: 0.4rem;">
+              <div v-if="pkg.max_bookings > 1" class="text-muted" style="font-size: 0.75rem; margin-top: 0.25rem;">
                 Includes {{ pkg.max_bookings }} {{ isHomeCleaning(pkg) ? 'services' : 'washes' }}
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Pagination for One-Time Services -->
+        <div v-if="totalPages > 1" class="flex justify-between items-center pagination-container" style="margin-top: 1.75rem; padding: 1rem 0; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 1rem;">
+          <div class="text-muted" style="font-size: 0.85rem;">
+            Showing {{ (currentPage - 1) * perPage + 1 }} to {{ Math.min(currentPage * perPage, filteredServices.length) }} of {{ filteredServices.length }} services
+          </div>
+
+          <div class="flex gap-1 items-center" style="flex-wrap: wrap;">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              :disabled="currentPage === 1"
+              @click="goToPage(currentPage - 1)"
+              style="padding: 0.35rem 0.75rem;"
+            >
+              ← Prev
+            </button>
+
+            <template v-for="page in totalPages" :key="page">
+              <button
+                v-if="page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1)"
+                type="button"
+                class="btn btn-sm"
+                :class="currentPage === page ? 'btn-primary' : 'btn-outline'"
+                @click="goToPage(page)"
+                style="min-width: 34px; padding: 0.35rem 0.6rem; font-weight: 600;"
+              >
+                {{ page }}
+              </button>
+              <span
+                v-else-if="page === currentPage - 2 || page === currentPage + 2"
+                class="text-muted"
+                style="padding: 0 0.25rem;"
+              >
+                ...
+              </span>
+            </template>
+
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              :disabled="currentPage === totalPages"
+              @click="goToPage(currentPage + 1)"
+              style="padding: 0.35rem 0.75rem;"
+            >
+              Next →
+            </button>
           </div>
         </div>
 
@@ -169,10 +223,10 @@
             v-for="pkg in filteredMonthlyPackages"
             :key="pkg.id"
             class="glass-card"
-            style="border: 1px solid rgba(139, 92, 246, 0.25); display: flex; flex-direction: column; justify-content: space-between;"
+            style="border: 1px solid rgba(139, 92, 246, 0.25); display: flex; flex-direction: column; justify-content: space-between; padding: 1.25rem;"
           >
             <div>
-              <div class="flex justify-between items-center" style="margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.35rem;">
+              <div class="flex justify-between items-center" style="margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.35rem;">
                 <!-- Category/Vehicle Badge -->
                 <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
                   🏠 {{ formatServiceType(pkg) }}
@@ -195,7 +249,7 @@
                 </button>
               </div>
 
-              <h4 style="margin-bottom: 0.5rem;">{{ pkg.name }}</h4>
+              <h4 style="margin-bottom: 0.4rem;">{{ pkg.name }}</h4>
 
               <!-- Features Points List (Matching Mobile App - Open by Default) -->
               <div v-if="getFeatures(pkg.description).length > 0" class="features-box">
@@ -210,13 +264,13 @@
                   <span class="feature-item-text">{{ item }}</span>
                 </div>
               </div>
-              <p v-else-if="pkg.description" class="text-muted" style="font-size: 0.85rem; line-height: 1.6; margin-bottom: 1rem;">
+              <p v-else-if="pkg.description" class="text-muted" style="font-size: 0.85rem; line-height: 1.5; margin-bottom: 0.35rem;">
                 {{ pkg.description }}
               </p>
             </div>
 
-            <div>
-              <div class="flex justify-between items-center" style="margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+            <div style="margin-top: 0.35rem;">
+              <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
                 <div>
                   <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan);">₹{{ pkg.price }}</span>
                   <span class="text-muted" style="font-size: 0.8rem;"> / mo</span>
@@ -225,7 +279,7 @@
                   Subscribe →
                 </button>
               </div>
-              <div v-if="pkg.max_bookings > 1" class="text-muted" style="font-size: 0.75rem; margin-top: 0.4rem;">
+              <div v-if="pkg.max_bookings > 1" class="text-muted" style="font-size: 0.75rem; margin-top: 0.25rem;">
                 Includes {{ pkg.max_bookings }} {{ isHomeCleaning(pkg) ? 'services' : 'washes' }} per month
               </div>
             </div>
@@ -257,9 +311,20 @@ export default {
       activeCategory: 'all', // 'all', 'carwash', 'home_cleaning'
       activeSubFilter: 'all',
       searchQuery: '',
+      currentPage: 1,
+      perPage: 6,
     };
   },
   watch: {
+    activeCategory() {
+      this.currentPage = 1;
+    },
+    activeSubFilter() {
+      this.currentPage = 1;
+    },
+    searchQuery() {
+      this.currentPage = 1;
+    },
     currentSubFilters(newFilters) {
       if (this.activeSubFilter !== 'all') {
         const exists = newFilters.some(f => (f.value || '').toLowerCase() === this.activeSubFilter.toLowerCase());
@@ -389,6 +454,15 @@ export default {
 
     filteredServices() {
       return this.filterList(this.oneTimeServices);
+    },
+
+    totalPages() {
+      return Math.ceil(this.filteredServices.length / this.perPage) || 1;
+    },
+
+    paginatedServices() {
+      const start = (this.currentPage - 1) * this.perPage;
+      return this.filteredServices.slice(start, start + this.perPage);
     },
 
     filteredMonthlyPackages() {
@@ -590,6 +664,17 @@ export default {
         .map(l => l.trim().replace(/^[-*•]\s*/, ''))
         .filter(l => l.length > 0);
     },
+
+    goToPage(page) {
+      if (page < 1 || page > this.totalPages) return;
+      this.currentPage = page;
+      this.$nextTick(() => {
+        const el = document.getElementById('services');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    },
   },
 
   async mounted() {
@@ -649,8 +734,8 @@ export default {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
-  padding: 10px 12px;
-  margin-bottom: 1rem;
+  padding: 8px 10px;
+  margin-bottom: 0.35rem;
   transition: all 0.2s ease;
 }
 
@@ -662,8 +747,8 @@ export default {
 .feature-item-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: 7px;
+  margin-bottom: 3px;
 }
 
 .feature-item-row:last-child {
@@ -678,11 +763,15 @@ export default {
 .feature-item-text {
   flex: 1;
   font-size: 0.82rem;
-  line-height: 1.45;
+  line-height: 1.4;
   color: var(--text-secondary);
 }
 
 :global([data-theme="light"]) .feature-item-text {
   color: #334155;
+}
+
+.pagination-container .btn {
+  transition: all 0.2s ease;
 }
 </style>
