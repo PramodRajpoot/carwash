@@ -406,6 +406,11 @@ class WasherController extends Controller
 
                 $customer->update(['first_booking_discount' => false]);
             }
+
+            // Dispatch wash completion emails to Customer, Admin, and Franchisee Admin
+            \App\Services\BookingNotificationService::sendBookingCompletedNotifications(
+                $booking->fresh(['customer', 'vehicle', 'franchisee.user', 'package', 'washer.user'])
+            );
         }
 
         return response()->json([

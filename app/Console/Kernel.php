@@ -15,6 +15,9 @@ class Kernel extends ConsoleKernel
     {
         // Daily check for customers due for 15-day wash reminder
         $schedule->command('carwash:send-wash-reminders')->daily();
+
+        // Check every minute for subscription wash appointments starting in 30 minutes
+        $schedule->command('carwash:send-subscription-reminders')->everyMinute();
     }
 
     /**

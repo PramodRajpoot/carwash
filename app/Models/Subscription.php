@@ -110,6 +110,7 @@ class Subscription extends Model
 
                     Booking::create([
                         'customer_id' => $this->customer_id,
+                        'subscription_id' => $this->id,
                         'vehicle_id' => $vehicle->id,
                         'franchisee_id' => $franchisee->id,
                         'package_id' => $this->package_id,

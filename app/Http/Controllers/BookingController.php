@@ -589,6 +589,11 @@ class BookingController extends Controller
         // If payment is pending/failed/unpaid, the slot is NOT booked until payment completes.
         self::syncSlotBookings($franchisee->id, $request->booking_date, $request->slot_time);
 
+        // Send booking confirmation email for COD and subscription bookings
+        if ($request->payment_method === 'cod' || $request->payment_method === 'subscription' || $booking->payment_status === 'paid') {
+            \App\Services\BookingNotificationService::sendBookingCreatedNotifications($booking);
+        }
+
         if ($epointsUsed > 0) {
             \App\Models\WalletTransaction::create([
                 'user_id'     => $user->id,

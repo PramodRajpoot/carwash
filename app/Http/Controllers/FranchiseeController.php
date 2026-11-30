@@ -201,6 +201,11 @@ class FranchiseeController extends Controller
                 // Clear the discount flag so it can't be used again
                 $customer->update(['first_booking_discount' => false]);
             }
+
+            // Dispatch wash completion emails to Customer, Admin, and Franchisee Admin
+            \App\Services\BookingNotificationService::sendBookingCompletedNotifications(
+                $booking->fresh(['customer', 'vehicle', 'franchisee.user', 'package', 'washer.user'])
+            );
         }
 
         return response()->json([

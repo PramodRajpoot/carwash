@@ -39,6 +39,10 @@ class Booking extends Model
         'service_video',
         'washer_review',
         'has_water_electricity',
+        'subscription_id',
+        'booking_email_sent_at',
+        'completion_email_sent_at',
+        'slot_reminder_sent_at',
     ];
 
     protected $casts = [
@@ -50,6 +54,9 @@ class Booking extends Model
         'advance_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'coupon_discount' => 'decimal:2',
+        'booking_email_sent_at' => 'datetime',
+        'completion_email_sent_at' => 'datetime',
+        'slot_reminder_sent_at' => 'datetime',
     ];
 
     public function getServicePhotosAttribute($value)
@@ -105,6 +112,11 @@ class Booking extends Model
     public function package()
     {
         return $this->belongsTo(ServicePackage::class, 'package_id');
+    }
+
+    public function subscription()
+    {
+        return $this->belongsTo(Subscription::class, 'subscription_id');
     }
 
     /**

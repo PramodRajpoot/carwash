@@ -263,6 +263,10 @@ class AdminController extends Controller
             $booking->save();
         }
 
+        if ($booking->status === 'completed') {
+            \App\Services\BookingNotificationService::sendBookingCompletedNotifications($booking);
+        }
+
         return response()->json([
             'status'  => 'success',
             'message' => 'Order modified successfully',

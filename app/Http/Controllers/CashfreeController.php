@@ -262,6 +262,11 @@ class CashfreeController extends Controller
                     // Automatically create the scheduled wash bookings after successful paid subscription verification.
                     $subscription->createScheduledBookings();
 
+                    $firstScheduled = \App\Models\Booking::where('subscription_id', $subscription->id)->orderBy('booking_date')->first();
+                    if ($firstScheduled) {
+                        \App\Services\BookingNotificationService::sendBookingCreatedNotifications($firstScheduled);
+                    }
+
                     return response()->json([
                         'status' => 'success',
                         'payment_status' => 'paid',
@@ -343,6 +348,9 @@ class CashfreeController extends Controller
                     $booking->booking_date,
                     $booking->slot_time
                 );
+
+                // Dispatch booking confirmation emails
+                \App\Services\BookingNotificationService::sendBookingCreatedNotifications($booking);
 
                 return response()->json([
                     'status'         => 'success',
