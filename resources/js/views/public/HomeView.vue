@@ -133,7 +133,7 @@
       </div>
     </section>
 
-    <!-- Home Cleaning Categories -->
+    <!-- Home Cleaning Categories (Commented Out)
     <section class="section" style="padding-top: 0;">
       <div class="container">
         <div class="section-title">
@@ -150,7 +150,7 @@
           </div>
         </div>
 
-        <!-- Home Cleaning Highlight Banner -->
+        - - Home Cleaning Highlight Banner - -
         <div 
           class="glass-card" 
           style="margin-top: 2rem; background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.08)); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-lg); padding: 1.5rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.25rem; cursor: pointer;"
@@ -173,6 +173,7 @@
         </div>
       </div>
     </section>
+    -->
 
     <!-- About Us -->
     <section class="section" v-if="aboutUs">
