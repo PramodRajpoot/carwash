@@ -36,11 +36,12 @@ return new class extends Migration
             if (Schema::hasColumn('bookings', 'subscription_id')) {
                 $table->dropForeign(['subscription_id']);
                 $table->dropColumn('subscription_id');
-            }
+            } 
+            
             if (Schema::hasColumn('bookings', 'slot_reminder_sent_at')) {
                 $table->dropColumn('slot_reminder_sent_at');
             }
-            
+
             if (Schema::hasColumn('bookings', 'completion_email_sent_at')) {
                 $table->dropColumn('completion_email_sent_at');
             }
