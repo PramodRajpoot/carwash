@@ -2,7 +2,7 @@ import { API_BASE } from '../constants/api';
 
 export const getReferralLink = (code?: string, baseUrl?: string): string => {
   const cleanCode = (code || 'CARWASH').trim().toUpperCase();
-  const domain = (baseUrl || API_BASE || 'http://187.126.119.129').replace(/\/+$/, '');
+  const domain = (baseUrl || API_BASE || 'https://cleanatdoorstep.com').replace(/\/+$/, '');
   return `${domain}/register?ref=${encodeURIComponent(cleanCode)}`;
 };
 
