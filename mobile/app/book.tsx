@@ -10,13 +10,12 @@ import {
   Platform,
   Modal,
   RefreshControl,
-  SafeAreaView,
   Dimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
@@ -85,6 +84,7 @@ export default function BookScreen() {
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
   const [selectedAddonIds, setSelectedAddonIds] = useState<number[]>([]);
   const [isAddonExpanded, setIsAddonExpanded] = useState<boolean>(true);
+  const [expandedPackages, setExpandedPackages] = useState<Record<string | number, boolean>>({});
 
   // Modals & Pickers
   const [activePicker, setActivePicker] = useState<PickerType>(null);
@@ -118,6 +118,17 @@ export default function BookScreen() {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
         ]);
+
+        const hasUnauthorized = [vhRes, ctRes, pkRes, wishRes].some(
+          (res) => res.status === 'rejected' && res.reason?.response?.status === 401
+        );
+        if (hasUnauthorized) {
+          setToken(null);
+          setUser(null);
+          await AsyncStorage.multiRemove(['userToken', 'userData']);
+          router.replace('/login');
+          return;
+        }
 
         if (wishRes.status === 'fulfilled' && Array.isArray(wishRes.value.data)) {
           const ids = wishRes.value.data
@@ -471,6 +482,54 @@ export default function BookScreen() {
     }
   };
 
+  const togglePackageExpand = (id: string | number) => {
+    safeHapticLight();
+    setExpandedPackages((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const renderFeaturesList = (desc: string | undefined, pkgId: string | number) => {
+    const rawDesc = desc || 'Full exterior foam wash, tire dressing & interior vacuuming';
+    const allLines = rawDesc
+      .split(/\r?\n|•|,/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    if (allLines.length === 0) return null;
+
+    const isExpanded = !!expandedPackages[pkgId];
+    const visibleLines = isExpanded ? allLines : allLines.slice(0, 1);
+    const hasMore = allLines.length > 1;
+
+    return (
+      <View style={[styles.featuresContainer, !isDark && styles.featuresContainerLight]}>
+        {visibleLines.map((item, idx) => {
+          const isLastVisible = idx === visibleLines.length - 1;
+          const showToggleHere = hasMore && isLastVisible;
+
+          return (
+            <View key={idx} style={styles.featureItemRow}>
+              <Ionicons name="checkmark-circle" size={14} color="#10b981" style={styles.featureCheckIcon} />
+              <Text style={[styles.featureItemText, !isDark && styles.featureItemTextLight]}>
+                {item}
+                {showToggleHere && (
+                  <Text
+                    style={styles.showMoreInlineText}
+                    onPress={() => togglePackageExpand(pkgId)}
+                  >
+                    {isExpanded ? '  Show Less...' : '  Show More...'}
+                  </Text>
+                )}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
   return (
     <SafeAreaView style={[styles.root, isDark && styles.darkRoot]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -734,17 +793,17 @@ export default function BookScreen() {
                       isSelected && styles.unifiedPackageCardSelected,
                     ]}
                   >
+                    {isPopular ? (
+                      <View style={styles.popularBadge}>
+                        <Text style={styles.popularBadgeText}>{pkg.custom_badge || 'RECOMMENDED'}</Text>
+                      </View>
+                    ) : null}
+
                     <TouchableOpacity
-                      style={styles.packageCardMainClickable}
+                      style={[styles.packageCardHeaderBtn, isPopular && { paddingTop: 18 }]}
                       onPress={() => handleSelectPackage(pkg.id)}
                       activeOpacity={0.8}
                     >
-                      {isPopular ? (
-                        <View style={styles.popularBadge}>
-                          <Text style={styles.popularBadgeText}>{pkg.custom_badge || 'RECOMMENDED'}</Text>
-                        </View>
-                      ) : null}
-
                       <View style={styles.packageCardTop}>
                         <View style={styles.packageCardRadio}>
                           <Ionicons
@@ -758,16 +817,9 @@ export default function BookScreen() {
                           <Text style={[styles.packageCardTitle, isDark && styles.darkText]}>
                             {pkg.name}
                           </Text>
-                          <Text style={[styles.packageCardDesc, isDark && styles.darkSubtext]} numberOfLines={2}>
-                            {pkg.description || 'Full exterior foam wash, tire dressing & interior vacuuming'}
-                          </Text>
                         </View>
 
-                        <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                          <View style={styles.packageCardPriceWrap}>
-                            <Text style={styles.packagePriceSymbol}>₹</Text>
-                            <Text style={styles.packagePriceNum}>{pkg.price}</Text>
-                          </View>
+                        <View style={styles.packageCardRightMeta}>
                           <TouchableOpacity
                             onPress={() => toggleWishlist(pkg)}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -779,9 +831,23 @@ export default function BookScreen() {
                               color={isFav ? '#e11d48' : isDark ? '#94a3b8' : '#64748b'}
                             />
                           </TouchableOpacity>
+                          <View style={styles.packageCardPriceWrap}>
+                            <Text style={styles.packagePriceSymbol}>₹</Text>
+                            <Text style={styles.packagePriceNum}>{pkg.price}</Text>
+                          </View>
                         </View>
                       </View>
+                    </TouchableOpacity>
 
+                    <View style={styles.packageFeaturesWrap}>
+                      {renderFeaturesList(pkg.description, pkg.id)}
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.packageFooterMetaBtn}
+                      onPress={() => handleSelectPackage(pkg.id)}
+                      activeOpacity={0.8}
+                    >
                       <View style={styles.packageFooterMeta}>
                         <View style={styles.metaDurationPill}>
                           <Ionicons name="time-outline" size={12} color="#0284c7" />
@@ -1425,13 +1491,16 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     backgroundColor: 'rgba(2, 132, 199, 0.04)',
   },
-  packageCardMainClickable: {
-    padding: 14,
+  packageCardHeaderBtn: {
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 8,
   },
   popularBadge: {
     position: 'absolute',
     top: 0,
     right: 0,
+    zIndex: 2,
     backgroundColor: '#f59e0b',
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -1445,27 +1514,61 @@ const styles = StyleSheet.create({
   },
   packageCardTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   packageCardRadio: {
     marginRight: 10,
-    marginTop: 2,
   },
   packageCardTitle: {
     fontSize: 14,
     fontWeight: '800',
     color: '#0f172a',
-    marginBottom: 2,
   },
-  packageCardDesc: {
+  packageCardRightMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  packageFeaturesWrap: {
+    paddingHorizontal: 14,
+  },
+  featuresContainer: {
+    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    padding: 10,
+    borderRadius: 12,
+  },
+  featuresContainerLight: {
+    backgroundColor: '#ffffff',
+    borderColor: '#e2e8f0',
+  },
+  featureItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  featureCheckIcon: {
+    marginTop: 2,
+  },
+  featureItemText: {
+    flex: 1,
+    color: '#94a3b8',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  featureItemTextLight: {
+    color: '#334155',
+  },
+  showMoreInlineText: {
+    color: '#ef4444',
     fontSize: 11,
-    color: '#64748b',
-    lineHeight: 15,
+    fontWeight: '700',
   },
   packageCardPriceWrap: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginLeft: 6,
   },
   packagePriceSymbol: {
     fontSize: 12,
@@ -1477,11 +1580,15 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#0284c7',
   },
+  packageFooterMetaBtn: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    paddingTop: 10,
+  },
   packageFooterMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: 'rgba(148, 163, 184, 0.15)',

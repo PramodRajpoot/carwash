@@ -8,14 +8,13 @@ import {
   RefreshControl,
   ActivityIndicator,
   Modal,
-  SafeAreaView,
   Platform,
   Linking,
 } from 'react-native';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { WebView } from 'react-native-webview';
@@ -91,6 +90,8 @@ export default function BookingsScreen() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const [token, setToken] = useState<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
+  const hasInitializedRef = useRef(false);
   const [user, setUser] = useState<any>(null);
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -231,7 +232,7 @@ export default function BookingsScreen() {
   const topPadding = Math.max(insets.top, Platform.OS === 'android' ? 32 : 16) + 6;
 
   const fetchBookings = useCallback(async (authToken?: string) => {
-    const activeToken = authToken || token;
+    const activeToken = authToken || tokenRef.current;
     if (!activeToken) return;
 
     try {
@@ -254,10 +255,18 @@ export default function BookingsScreen() {
         new Map(list.map((item) => [item.id, item])).values()
       );
       setBookings(dedupedList);
-    } catch (err) {
-      console.error('Failed to fetch bookings list:', err);
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        tokenRef.current = null;
+        setToken(null);
+        setUser(null);
+        await AsyncStorage.multiRemove(['userToken', 'userData']);
+        router.replace('/login');
+        return;
+      }
+      console.warn('Failed to fetch bookings list:', err?.message || err);
     }
-  }, [token]);
+  }, [router]);
 
   useEffect(() => {
     let isMounted = true;
@@ -267,16 +276,18 @@ export default function BookingsScreen() {
         const storedUser = await AsyncStorage.getItem('userData');
 
         if (storedToken && storedUser) {
+          tokenRef.current = storedToken;
           if (isMounted) {
             setToken(storedToken);
             setUser(JSON.parse(storedUser));
           }
           await fetchBookings(storedToken);
+          hasInitializedRef.current = true;
         } else {
           router.replace('/login');
         }
       } catch (e) {
-        console.error(e);
+        console.warn('Bookings init error:', e);
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -292,10 +303,10 @@ export default function BookingsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (token) {
-        fetchBookings(token);
+      if (hasInitializedRef.current && tokenRef.current) {
+        fetchBookings(tokenRef.current);
       }
-    }, [token, fetchBookings])
+    }, [fetchBookings])
   );
 
   const onRefresh = async () => {

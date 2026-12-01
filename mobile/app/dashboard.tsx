@@ -3,7 +3,6 @@ import {
   StyleSheet,
   View,
   Text,
-  SafeAreaView,
   ScrollView,
   RefreshControl,
   ActivityIndicator,
@@ -15,6 +14,7 @@ import {
   Image,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -54,6 +54,8 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { isDark, toggleTheme } = useAppTheme();
   const [token, setToken] = useState<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
+  const hasInitializedRef = useRef(false);
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -168,7 +170,7 @@ export default function DashboardScreen() {
   }, [token, resolvedDashboardAddress, resolveLiveHeaderAddress]);
 
   const fetchDashboardData = useCallback(async (authToken?: string) => {
-    const activeToken = authToken || token;
+    const activeToken = authToken || tokenRef.current;
     if (!activeToken) return;
 
     try {
@@ -203,10 +205,18 @@ export default function DashboardScreen() {
           })
           .catch(() => {});
       }
-    } catch (err) {
-      console.error('Failed to fetch dashboard data:', err);
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        tokenRef.current = null;
+        setToken(null);
+        setUser(null);
+        await AsyncStorage.multiRemove(['userToken', 'userData']);
+        router.replace('/login');
+        return;
+      }
+      console.warn('Failed to fetch dashboard data:', err?.message || err);
     }
-  }, [token]);
+  }, [router]);
 
   useEffect(() => {
     let isMounted = true;
@@ -222,16 +232,18 @@ export default function DashboardScreen() {
             router.replace('/login');
             return;
           }
+          tokenRef.current = storedToken;
           if (isMounted) {
             setToken(storedToken);
             setUser(parsedUser);
           }
           await fetchDashboardData(storedToken);
+          hasInitializedRef.current = true;
         } else {
           router.replace('/login');
         }
       } catch (e) {
-        console.error(e);
+        console.warn('Dashboard init error:', e);
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -254,10 +266,10 @@ export default function DashboardScreen() {
           } catch {}
         }
       });
-      if (token) {
-        fetchDashboardData(token);
+      if (hasInitializedRef.current && tokenRef.current) {
+        fetchDashboardData(tokenRef.current);
       }
-    }, [token, fetchDashboardData])
+    }, [fetchDashboardData])
   );
 
   const onRefresh = async () => {
