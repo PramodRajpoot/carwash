@@ -19,6 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pramod_kumar12345.cleanatdoorstep",
+      "versionCode": 1,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -28,7 +29,7 @@
               "scheme": "cleanatdoorstep"
             },
             {
-              "scheme": "http",
+              "scheme": "https",
               "host": "cleanatdoorstep.com",
               "pathPrefix": "/register"
             },
@@ -67,7 +68,9 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+             "usesCleartextTraffic": false,
+             "targetSdkVersion": 36,
+             "compileSdkVersion": 37
           }
         }
       ],
