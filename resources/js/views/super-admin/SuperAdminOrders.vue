@@ -70,12 +70,15 @@
             <option v-for="c in centers" :key="c.id" :value="c.id">{{ c.center_name }}</option>
           </select>
         </div>
-        <div class="form-group" style="min-width: 120px; margin-bottom: 0;">
+        <div class="form-group" style="min-width: 140px; margin-bottom: 0;">
           <label style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted);">Payment</label>
           <select v-model="filters.payment_status" class="form-select">
             <option value="">All</option>
             <option value="paid">Paid</option>
+            <option value="partially_paid">Partially Paid</option>
+            <option value="pending_payment">Pending Payment</option>
             <option value="unpaid">Unpaid</option>
+            <option value="failed">Failed</option>
             <option value="refunded">Refunded</option>
           </select>
         </div>
@@ -101,7 +104,8 @@
                 <span v-else-if="filters.sortBy === 'date_asc'" style="color: var(--accent-cyan); font-size: 0.8rem;"> ▲</span>
                 <span v-else-if="filters.sortBy === 'date_desc'" style="color: var(--accent-cyan); font-size: 0.8rem;"> ▼</span>
               </th>
-              <th>Price & Payment</th>
+              <th>Price</th>
+              <th>Payment</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -170,12 +174,15 @@
               </td>
               <td>
                 <div style="font-weight:600; color:var(--text-primary);">₹{{ getOrderPrice(o) }}</div>
+                <div v-if="isSubscriptionWash(o)" style="font-size: 0.68rem; color: var(--accent-cyan); font-weight: 600; margin-top: 2px;">
+                  📦 Plan Price
+                </div>
                 <div v-if="o.coupon_code || parseFloat(o.coupon_discount || 0) > 0" style="font-size: 0.68rem; color: var(--accent-emerald); font-weight: 600;">
                   🎟️ {{ o.coupon_code }}: -₹{{ parseFloat(o.coupon_discount || 0).toFixed(2) }}
                 </div>
-                <div style="font-size: 0.7rem;" :style="{ color: o.payment_status === 'paid' ? 'var(--accent-emerald)' : (o.payment_status === 'refunded' ? 'var(--accent-violet)' : 'var(--accent-amber)') }">
-                  {{ o.payment_status?.toUpperCase() }} ({{ o.payment_method?.toUpperCase() }})
-                </div>
+              </td>
+              <td>
+                <OrderPaymentCell :order="o" />
               </td>
               <td><span class="badge" :class="statusBadge(o.status)">{{ o.status }}</span></td>
               <td>
@@ -480,6 +487,16 @@
               <span>Total (incl. 18% GST)</span>
               <span style="color: var(--accent-emerald);">₹{{ calculatedTotal.toFixed(2) }}</span>
             </div>
+            <div v-if="getPaidAmount(changePlanModalOrder) > 0" style="border-top: 1px dashed var(--border-color); margin-top: 0.5rem; padding-top: 0.5rem; font-size: 0.85rem;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 0.2rem;">
+                <span>Advance / Already Paid:</span>
+                <strong style="color: var(--accent-emerald);">₹{{ formatAmount(getPaidAmount(changePlanModalOrder)) }}</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span>Updated Rest Amount:</span>
+                <strong style="color: var(--accent-amber);">₹{{ formatAmount(Math.max(0, Number(changePlanForm.total_price || 0) - getPaidAmount(changePlanModalOrder))) }}</strong>
+              </div>
+            </div>
           </div>
 
           <!-- Custom Price Override -->
@@ -504,8 +521,18 @@
 <script>
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import OrderPaymentCell from '@/components/OrderPaymentCell.vue';
+import {
+  isSubscriptionWash as checkSubscriptionWash,
+  getOrderTotalPrice,
+  getAdvancePaidAmount,
+  getRestAmount,
+  formatAmount,
+} from '@/utils/bookingPayment';
+
 export default {
   name: 'SuperAdminOrders',
+  components: { OrderPaymentCell },
   data() {
     return {
       orders: [],
@@ -799,22 +826,18 @@ export default {
       return (idx % max) + 1;
     },
     isSubscriptionWash(o) {
-      if (!o) return false;
-      return o.payment_method === 'subscription' || (o.package && (o.package.is_subscription || [4, 26].includes(Number(o.package.max_bookings))));
+      return checkSubscriptionWash(o);
     },
     getOrderPrice(o) {
-      if (!o) return '0.00';
-      const total = parseFloat(o.total_price || 0);
-      if (total > 0) return total.toFixed(2);
-      if (this.isSubscriptionWash(o)) {
-        const base = parseFloat(o.package.price || 0);
-        if (base > 0) {
-          const gst = Math.round(base * 0.18);
-          return (base + gst).toFixed(2);
-        }
-      }
-      return '0.00';
+      return formatAmount(getOrderTotalPrice(o));
     },
+    getPaidAmount(o) {
+      return getAdvancePaidAmount(o);
+    },
+    getRestAmount(o) {
+      return getRestAmount(o);
+    },
+    formatAmount,
     is4WashPlan(o) {
       if (!o) return false;
       const max = Number(o.package?.max_bookings || 0);

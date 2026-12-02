@@ -154,6 +154,8 @@ class FranchiseeController extends Controller
             $booking->payment_status = $request->payment_status;
             if ($request->payment_status === 'paid') {
                 $booking->paid_amount = $booking->total_price;
+            } elseif ($request->payment_status === 'unpaid') {
+                $booking->paid_amount = 0;
             }
         }
 

@@ -255,17 +255,24 @@ class AdminController extends Controller
             'status'         => 'nullable|string|in:pending,assigned,ongoing,completed,cancelled,postponed',
             'payment_status' => 'nullable|string|in:unpaid,paid,partially_paid,pending_payment,failed,refunded',
             'total_price'    => 'nullable|numeric',
+            'paid_amount'    => 'nullable|numeric|min:0',
         ]);
 
         $data = $request->only('franchisee_id', 'washer_id', 'booking_date', 'slot_time', 'status', 'payment_status');
         if ($request->has('total_price')) {
             $data['total_price'] = (float) round($request->total_price);
         }
+        if ($request->has('paid_amount')) {
+            $data['paid_amount'] = (float) $request->paid_amount;
+        }
 
         $booking->update($data);
 
         if ($booking->payment_status === 'paid' && $booking->paid_amount < $booking->total_price) {
             $booking->paid_amount = (float) round($booking->total_price);
+            $booking->save();
+        } elseif ($request->payment_status === 'unpaid' && !$request->has('paid_amount')) {
+            $booking->paid_amount = 0;
             $booking->save();
         }
 

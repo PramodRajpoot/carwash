@@ -59,6 +59,48 @@ class Booking extends Model
         'slot_reminder_sent_at' => 'datetime',
     ];
 
+    protected $appends = [
+        'advance_paid',
+        'rest_amount',
+    ];
+
+    protected function resolveEffectiveTotal(): float
+    {
+        $total = (float) ($this->total_price ?? 0);
+        if ($total <= 0 && $this->relationLoaded('package') && $this->package && (float) ($this->package->price ?? 0) > 0) {
+            $isSub = $this->payment_method === 'subscription'
+                || $this->package->is_subscription
+                || in_array((int) $this->package->max_bookings, [4, 26], true);
+            if ($isSub) {
+                $base = (float) $this->package->price;
+                $total = (float) round($base + round($base * 0.18));
+            }
+        }
+        return $total;
+    }
+
+    public function getAdvancePaidAttribute(): float
+    {
+        $total = $this->resolveEffectiveTotal();
+
+        if ($this->payment_status === 'paid') {
+            $paid = (float) ($this->paid_amount ?? 0);
+            return round($paid > 0 ? $paid : $total, 2);
+        }
+
+        return round(max(0, (float) ($this->paid_amount ?? 0)), 2);
+    }
+
+    public function getRestAmountAttribute(): float
+    {
+        if (in_array($this->payment_status, ['paid', 'refunded'], true) || $this->payment_method === 'subscription') {
+            return 0.00;
+        }
+
+        $total = $this->resolveEffectiveTotal();
+        return round(max(0, $total - $this->advance_paid), 2);
+    }
+
     public function getServicePhotosAttribute($value)
     {
         if (is_null($value)) {

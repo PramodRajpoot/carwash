@@ -65,12 +65,16 @@
             <option v-for="c in centers" :key="c.id" :value="c.id">{{ c.center_name }}</option>
           </select>
         </div>
-        <div class="form-group" style="min-width: 120px; margin-bottom: 0;">
+        <div class="form-group" style="min-width: 140px; margin-bottom: 0;">
           <label style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted);">Payment</label>
           <select v-model="filters.payment_status" class="form-select">
             <option value="">All</option>
             <option value="paid">Paid</option>
+            <option value="partially_paid">Partially Paid</option>
+            <option value="pending_payment">Pending Payment</option>
             <option value="unpaid">Unpaid</option>
+            <option value="failed">Failed</option>
+            <option value="refunded">Refunded</option>
           </select>
         </div>
         <div class="form-group" style="min-width: 140px; margin-bottom: 0;">
@@ -96,6 +100,7 @@
                 <span v-else-if="filters.sortBy === 'date_desc'" style="color: var(--accent-cyan); font-size: 0.8rem;"> ▼</span>
               </th>
               <th>Price</th>
+              <th>Payment</th>
               <th>Progress</th>
               <th>Action</th>
             </tr>
@@ -158,15 +163,15 @@
               </td>
               <td>
                 <div style="font-weight:600; color:var(--text-primary);">₹{{ getOrderPrice(o) }}</div>
+                <div v-if="isSubscriptionWash(o)" style="font-size: 0.68rem; color: var(--accent-cyan); font-weight: 600; margin-top: 2px;">
+                  📦 Plan Price
+                </div>
                 <div v-if="o.coupon_code || parseFloat(o.coupon_discount || 0) > 0" style="font-size: 0.68rem; color: var(--accent-emerald); font-weight: 600;">
                   🎟️ {{ o.coupon_code }}: -₹{{ parseFloat(o.coupon_discount || 0).toFixed(2) }}
                 </div>
-                <div style="font-size: 0.7rem;" :style="{ color: o.payment_status === 'paid' ? 'var(--accent-emerald)' : (o.payment_status === 'partially_paid' ? 'var(--accent-cyan)' : 'var(--accent-amber)') }">
-                  {{ o.payment_status === 'partially_paid' ? 'PARTIAL (₹' + parseFloat(o.paid_amount || 99).toFixed(0) + ' Paid)' : o.payment_status?.toUpperCase() }} ({{ o.payment_method?.toUpperCase() }})
-                </div>
-                <div v-if="o.payment_status === 'partially_paid'" style="font-size: 0.68rem; color: var(--accent-amber); font-weight: 600;">
-                  ₹{{ (parseFloat(o.total_price) - parseFloat(o.paid_amount || 99)).toFixed(2) }} Due
-                </div>
+              </td>
+              <td>
+                <OrderPaymentCell :order="o" />
               </td>
               <td><span class="badge" :class="statusBadge(o.status)">{{ o.status }}</span></td>
               <td>
@@ -271,6 +276,30 @@
             </div>
           </div>
 
+          <!-- Payment Breakdown Summary -->
+          <div style="background: rgba(245, 158, 11, 0.08); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; margin-bottom: 1rem; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.85rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+              <span>Total Order Price:</span>
+              <strong>₹{{ getOrderPrice(selectedOrder) }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+              <span>Advance Paid:</span>
+              <strong style="color: var(--accent-emerald);">₹{{ formatAmount(getPaidAmount(selectedOrder)) }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+              <span>Rest Amount:</span>
+              <strong :style="{ color: getRestAmount(selectedOrder) > 0 ? 'var(--accent-amber)' : 'var(--text-muted)', fontSize: '0.95rem' }">
+                ₹{{ formatAmount(getRestAmount(selectedOrder)) }}
+              </strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>Payment Mode:</span>
+              <strong :style="{ color: selectedOrder.payment_method === 'cod' ? 'var(--accent-amber)' : 'var(--accent-cyan)' }">
+                {{ isSubscriptionWash(selectedOrder) ? '📦 Subscription' : (selectedOrder.payment_method === 'cod' ? '💵 Cash on Delivery (COD)' : '💳 Online Payment') }}
+              </strong>
+            </div>
+          </div>
+
           <div class="grid grid-2 gap-2">
             <div class="form-group">
               <label>Progress Status</label>
@@ -313,8 +342,18 @@
 
 <script>
 import axios from 'axios';
+import OrderPaymentCell from '@/components/OrderPaymentCell.vue';
+import {
+  isSubscriptionWash as checkSubscriptionWash,
+  getOrderTotalPrice,
+  getAdvancePaidAmount,
+  getRestAmount,
+  formatAmount,
+} from '@/utils/bookingPayment';
+
 export default {
   name: 'AdminOrders',
+  components: { OrderPaymentCell },
   data() {
     return {
       orders: [],
@@ -513,22 +552,18 @@ export default {
       return (idx % max) + 1;
     },
     isSubscriptionWash(o) {
-      if (!o) return false;
-      return o.payment_method === 'subscription' || (o.package && (o.package.is_subscription || [4, 26].includes(Number(o.package.max_bookings))));
+      return checkSubscriptionWash(o);
     },
     getOrderPrice(o) {
-      if (!o) return '0.00';
-      const total = parseFloat(o.total_price || 0);
-      if (total > 0) return total.toFixed(2);
-      if (this.isSubscriptionWash(o)) {
-        const base = parseFloat(o.package.price || 0);
-        if (base > 0) {
-          const gst = Math.round(base * 0.18);
-          return (base + gst).toFixed(2);
-        }
-      }
-      return '0.00';
+      return formatAmount(getOrderTotalPrice(o));
     },
+    getPaidAmount(o) {
+      return getAdvancePaidAmount(o);
+    },
+    getRestAmount(o) {
+      return getRestAmount(o);
+    },
+    formatAmount,
     is4WashPlan(o) {
       if (!o) return false;
       const max = Number(o.package?.max_bookings || 0);

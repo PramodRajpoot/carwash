@@ -100,24 +100,7 @@
                 </div>
               </td>
               <td>
-                <div v-if="o.payment_status === 'partially_paid'">
-                  <span class="badge badge-amber" style="font-size:0.75rem; font-weight:700; display:inline-block; margin-bottom: 0.25rem;">
-                    ⚠️ Amount is Remaining
-                  </span>
-                  <div style="font-size: 0.78rem; color: var(--accent-amber); font-weight: 700;">
-                    ₹{{ (parseFloat(o.total_price) - parseFloat(o.paid_amount || 0)).toFixed(2) }} Due
-                  </div>
-                  <div style="font-size: 0.72rem; color: var(--accent-emerald); margin-top: 2px;">
-                    ₹{{ parseFloat(o.paid_amount || 0).toFixed(2) }} Paid
-                  </div>
-                </div>
-                <span v-else class="badge" :class="o.payment_status === 'paid' ? 'badge-emerald' : 'badge-rose'">
-                  {{ o.payment_status === 'paid' ? '✓ Fully Paid' : o.payment_status }}
-                </span>
-                <div style="margin-top: 0.25rem;">
-                  <span v-if="o.payment_method === 'cod'" class="badge badge-amber" style="font-size:0.65rem;">💵 COD</span>
-                  <span v-else class="badge badge-cyan" style="font-size:0.65rem;">💳 Online</span>
-                </div>
+                <OrderPaymentCell :order="o" />
               </td>
               <td><span class="badge" :class="statusBadge(o.status)">{{ o.status }}</span></td>
               <td>
@@ -237,36 +220,38 @@
           <!-- Payment Status / Balance Collection -->
           <div style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
             <label style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem; display: block;">💰 Payment Status</label>
-            <div v-if="selectedOrder.payment_status === 'partially_paid'" style="background: rgba(245, 158, 11, 0.08); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; margin-bottom: 0.75rem; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.85rem;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-                <span style="font-weight: 700; color: #f59e0b; font-size: 0.92rem;">⚠️ Status: Amount is Remaining</span>
+            <div style="background: rgba(245, 158, 11, 0.08); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; margin-bottom: 0.75rem; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.85rem;">
+              <div v-if="getRestAmount(selectedOrder) > 0" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                <span style="font-weight: 700; color: #f59e0b; font-size: 0.92rem;">⚠️ Status: Rest Amount Due</span>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
                 <span>Total Order Price:</span>
-                <strong>₹{{ parseFloat(selectedOrder.total_price).toFixed(2) }}</strong>
+                <strong>₹{{ getOrderPrice(selectedOrder) }}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
-                <span>Amount Paid:</span>
-                <strong style="color: var(--accent-emerald);">₹{{ parseFloat(selectedOrder.paid_amount || 0).toFixed(2) }}</strong>
+                <span>Advance Paid:</span>
+                <strong style="color: var(--accent-emerald);">₹{{ formatAmount(getPaidAmount(selectedOrder)) }}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
-                <span>Remaining Balance Due:</span>
-                <strong style="color: var(--accent-amber); font-size: 0.95rem;">₹{{ (parseFloat(selectedOrder.total_price) - parseFloat(selectedOrder.paid_amount || 0)).toFixed(2) }}</strong>
+                <span>Rest Amount:</span>
+                <strong :style="{ color: getRestAmount(selectedOrder) > 0 ? 'var(--accent-amber)' : 'var(--text-muted)', fontSize: '0.95rem' }">
+                  ₹{{ formatAmount(getRestAmount(selectedOrder)) }}
+                </strong>
               </div>
               <div style="display: flex; justify-content: space-between;">
                 <span>Payment Mode:</span>
                 <strong :style="{ color: selectedOrder.payment_method === 'cod' ? 'var(--accent-amber)' : 'var(--accent-cyan)' }">
-                  {{ selectedOrder.payment_method === 'cod' ? '💵 Cash on Delivery (COD)' : '💳 Online Payment' }}
+                  {{ isSubscriptionWash(selectedOrder) ? '📦 Subscription' : (selectedOrder.payment_method === 'cod' ? '💵 Cash on Delivery (COD)' : '💳 Online Payment') }}
                 </strong>
               </div>
             </div>
             <select v-model="form.payment_status" class="form-select">
-              <option value="partially_paid" v-if="selectedOrder.payment_status === 'partially_paid'">Amount is Remaining (₹{{ (parseFloat(selectedOrder.total_price) - parseFloat(selectedOrder.paid_amount || 0)).toFixed(2) }} Due)</option>
+              <option value="partially_paid" v-if="selectedOrder.payment_status === 'partially_paid'">Amount is Remaining (₹{{ formatAmount(getRestAmount(selectedOrder)) }} Due)</option>
               <option value="paid">Mark as Paid (Full Balance Collected)</option>
               <option value="unpaid">Unpaid</option>
             </select>
-            <p v-if="selectedOrder.payment_status === 'partially_paid'" class="text-muted" style="font-size: 0.75rem; margin-top: 0.35rem;">
-              Select "Mark as Paid" when customer pays the rest amount upon completion of the car wash.
+            <p v-if="getRestAmount(selectedOrder) > 0" class="text-muted" style="font-size: 0.75rem; margin-top: 0.35rem;">
+              Select "Mark as Paid" when customer pays the rest amount (₹{{ formatAmount(getRestAmount(selectedOrder)) }}) upon completion of the car wash.
             </p>
           </div>
 
@@ -355,14 +340,23 @@
         </div>
 
         <!-- Payment & Cash Summary -->
-        <div style="background: rgba(16,185,129,0.05); border: 1px solid rgba(16,185,129,0.2); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem;">
+        <div style="background: rgba(16,185,129,0.05); border: 1px solid rgba(16,185,129,0.2); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem;">
           <div>
-            <span class="text-muted" style="font-size: 0.75rem;">Payment Method: </span>
-            <strong>{{ proofModalOrder.payment_method === 'cod' ? 'Cash on Delivery (COD)' : proofModalOrder.payment_method }}</strong>
+            <div>
+              <span class="text-muted" style="font-size: 0.75rem;">Payment Method: </span>
+              <strong>{{ isSubscriptionWash(proofModalOrder) ? 'Subscription' : (proofModalOrder.payment_method === 'cod' ? 'Cash on Delivery (COD)' : proofModalOrder.payment_method) }}</strong>
+            </div>
+            <div style="font-size: 0.78rem; margin-top: 0.25rem; display: flex; gap: 0.85rem; flex-wrap: wrap;">
+              <span>Total: <strong>₹{{ getOrderPrice(proofModalOrder) }}</strong></span>
+              <span style="color: var(--accent-emerald);">Advance Paid: <strong>₹{{ formatAmount(getPaidAmount(proofModalOrder)) }}</strong></span>
+              <span :style="{ color: getRestAmount(proofModalOrder) > 0 ? 'var(--accent-amber)' : 'var(--text-muted)' }">
+                Rest Amount: <strong>₹{{ formatAmount(getRestAmount(proofModalOrder)) }}</strong>
+              </span>
+            </div>
           </div>
           <div style="text-align: right;">
             <span class="badge" :class="proofModalOrder.payment_status === 'paid' ? 'badge-emerald' : 'badge-amber'">
-              {{ proofModalOrder.payment_status === 'paid' ? '✓ Paid: ₹' + proofModalOrder.paid_amount : '₹' + proofModalOrder.total_price + ' (' + proofModalOrder.payment_status + ')' }}
+              {{ proofModalOrder.payment_status === 'paid' ? '✓ Fully Paid' : (proofModalOrder.payment_status === 'partially_paid' ? '⚠️ Partial Payment' : proofModalOrder.payment_status) }}
             </span>
           </div>
         </div>
@@ -441,8 +435,18 @@
 
 <script>
 import axios from 'axios';
+import OrderPaymentCell from '@/components/OrderPaymentCell.vue';
+import {
+  isSubscriptionWash as checkSubscriptionWash,
+  getOrderTotalPrice,
+  getAdvancePaidAmount,
+  getRestAmount,
+  formatAmount,
+} from '@/utils/bookingPayment';
+
 export default {
   name: 'FranchiseeOrders',
+  components: { OrderPaymentCell },
   data() {
     return {
       orders: [],
@@ -631,23 +635,18 @@ export default {
       this.submitting = false;
     },
     isSubscriptionWash(o) {
-      if (!o) return false;
-      return o.payment_method === 'subscription' || (o.package && (o.package.is_subscription || o.package.max_bookings > 1));
+      return checkSubscriptionWash(o);
     },
     getOrderPrice(o) {
-      if (!o) return '0.00';
-      const total = parseFloat(o.total_price || 0);
-      if (total > 0) {
-        return total.toFixed(2);
-      }
-      // If total_price is 0 or it's a subscription plan wash, show the full subscription plan price (with GST)
-      if (this.isSubscriptionWash(o) && o.package && parseFloat(o.package.price || 0) > 0) {
-        const base = parseFloat(o.package.price);
-        const gst = Math.round(base * 0.18);
-        return (base + gst).toFixed(2);
-      }
-      return '0.00';
+      return formatAmount(getOrderTotalPrice(o));
     },
+    getPaidAmount(o) {
+      return getAdvancePaidAmount(o);
+    },
+    getRestAmount(o) {
+      return getRestAmount(o);
+    },
+    formatAmount,
     getWashIndex(o) {
       if (!o || !o.package || !o.package.max_bookings) return 1;
       const max = o.package.max_bookings;

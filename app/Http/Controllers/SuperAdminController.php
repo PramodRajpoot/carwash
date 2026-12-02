@@ -279,19 +279,26 @@ class SuperAdminController extends Controller
             ? trim($request->input('address'))
             : ($customer ? $customer->address : null);
 
+        $paidAmount = $request->payment_status === 'paid'
+            ? (float) $request->total_price
+            : (float) $request->input('paid_amount', 0);
+
         $booking = Booking::create([
-            'customer_id'   => $request->customer_id,
-            'vehicle_id'    => $request->vehicle_id,
-            'package_id'    => $request->package_id,
-            'franchisee_id' => $request->franchisee_id,
-            'booking_date'  => $request->booking_date,
-            'slot_time'     => $request->slot_time,
-            'address'       => $bookingAddress,
-            'total_price'   => $request->total_price,
-            'gst_amount'    => $gstAmount,
-            'payment_status'=> $request->payment_status,
-            'status'        => $request->franchisee_id ? 'assigned' : 'pending',
-            'payment_method'=> 'manual',
+            'customer_id'    => $request->customer_id,
+            'vehicle_id'     => $request->vehicle_id,
+            'package_id'     => $request->package_id,
+            'franchisee_id'  => $request->franchisee_id,
+            'booking_date'   => $request->booking_date,
+            'slot_time'      => $request->slot_time,
+            'address'        => $bookingAddress,
+            'total_price'    => $request->total_price,
+            'gst_amount'     => $gstAmount,
+            'payment_status' => $request->payment_status,
+            'payment_type'   => $request->payment_status === 'partially_paid' ? 'partial' : 'full',
+            'advance_amount' => $request->payment_status === 'partially_paid' ? $paidAmount : (float) $request->total_price,
+            'paid_amount'    => $paidAmount,
+            'status'         => $request->franchisee_id ? 'assigned' : 'pending',
+            'payment_method' => 'manual',
         ]);
 
         return response()->json([
