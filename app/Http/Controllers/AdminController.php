@@ -225,7 +225,7 @@ class AdminController extends Controller
 
     public function getOrders(Request $request)
     {
-        $orders = Booking::with(['customer:id,name,phone', 'vehicle', 'franchisee', 'package', 'washer.user'])
+        $orders = Booking::with(['customer:id,name,phone,email,address', 'vehicle', 'franchisee', 'package', 'washer.user'])
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN 0 ELSE 1 END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN booking_date END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN STR_TO_DATE(TRIM(SUBSTRING_INDEX(slot_time, '-', 1)), '%h:%i %p') END ASC")

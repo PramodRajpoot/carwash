@@ -51,7 +51,15 @@
               <td>#{{ o.id }}</td>
               <td>
                 <div style="font-weight: 600; color: var(--text-primary);">{{ o.customer?.name }}</div>
-                <div style="font-size: 0.75rem; color: var(--text-muted);">{{ o.customer?.phone || 'No Phone' }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                  <a v-if="o.customer?.phone" :href="'tel:' + o.customer.phone" style="color: var(--accent-cyan); text-decoration: none;">
+                    📞 {{ o.customer.phone }}
+                  </a>
+                  <span v-else>📞 No Phone</span>
+                </div>
+                <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; max-width: 220px; line-height: 1.3; white-space: normal; word-break: break-word;" :title="o.address || o.customer?.address || ''">
+                  📍 {{ o.address || o.customer?.address || 'No Address' }}
+                </div>
               </td>
               <td>
                 <div>{{ o.vehicle?.make_model }}</div>
@@ -180,8 +188,13 @@
     <div v-if="selectedOrder" class="modal-overlay" @click.self="selectedOrder = null">
       <div class="modal-content">
         <h3>Manage Order #{{ selectedOrder.id }}</h3>
-        <p class="text-secondary" style="font-size: 0.85rem; margin-bottom: 1rem;">
-          Customer: <strong>{{ selectedOrder.customer?.name }}</strong> | Vehicle: <strong>{{ selectedOrder.vehicle?.make_model }}</strong>
+        <p class="text-secondary" style="font-size: 0.85rem; margin-bottom: 0.4rem;">
+          Customer: <strong>{{ selectedOrder.customer?.name }}</strong>
+          <span v-if="selectedOrder.customer?.phone"> • 📞 {{ selectedOrder.customer.phone }}</span>
+          | Vehicle: <strong>{{ selectedOrder.vehicle?.make_model }}</strong>
+        </p>
+        <p v-if="selectedOrder.address || selectedOrder.customer?.address" class="text-muted" style="font-size: 0.8rem; margin-bottom: 1rem;">
+          📍 {{ selectedOrder.address || selectedOrder.customer?.address }}
         </p>
 
         <div v-if="selectedOrder.status === 'completed'" class="alert alert-success" style="margin-bottom: 1rem; font-size: 0.85rem; padding: 0.6rem 0.8rem; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: var(--accent-emerald); border-radius: 6px;">
@@ -329,7 +342,10 @@
           <div>
             <div class="text-muted" style="font-size: 0.72rem; text-transform: uppercase;">Customer</div>
             <div style="font-weight: 600;">{{ proofModalOrder.customer?.name }}</div>
-            <div class="text-muted">{{ proofModalOrder.customer?.phone || 'No phone' }}</div>
+            <div class="text-muted">📞 {{ proofModalOrder.customer?.phone || 'No phone' }}</div>
+            <div v-if="proofModalOrder.address || proofModalOrder.customer?.address" class="text-muted" style="font-size: 0.75rem; margin-top: 2px;">
+              📍 {{ proofModalOrder.address || proofModalOrder.customer?.address }}
+            </div>
           </div>
           <div>
             <div class="text-muted" style="font-size: 0.72rem; text-transform: uppercase;">Assigned Washer</div>

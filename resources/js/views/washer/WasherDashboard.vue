@@ -79,7 +79,15 @@
               <td>#{{ t.id }}</td>
               <td>
                 <div style="font-weight: 600; color: var(--text-primary);">{{ t.customer?.name }}</div>
-                <div style="font-size: 0.75rem; color: var(--text-muted);">📞 {{ t.customer?.phone || 'No phone' }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                  <a v-if="t.customer?.phone" :href="'tel:' + t.customer.phone" style="color: var(--accent-cyan); text-decoration: none;">
+                    📞 {{ t.customer.phone }}
+                  </a>
+                  <span v-else>📞 No Phone</span>
+                </div>
+                <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; max-width: 220px; line-height: 1.3; white-space: normal; word-break: break-word;" :title="t.address || t.customer?.address || ''">
+                  📍 {{ t.address || t.customer?.address || 'No Address' }}
+                </div>
               </td>
               <td>
                 <div>{{ t.vehicle?.make_model }}</div>

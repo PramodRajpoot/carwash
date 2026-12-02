@@ -93,7 +93,7 @@ class FranchiseeController extends Controller
                   ->orWhere('payment_method', 'cod')
                   ->orWhere('payment_method', 'subscription');
             })
-            ->with(['customer:id,name,phone', 'vehicle', 'package', 'washer.user'])
+            ->with(['customer:id,name,phone,email,address', 'vehicle', 'package', 'washer.user'])
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN 0 ELSE 1 END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN booking_date END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN STR_TO_DATE(TRIM(SUBSTRING_INDEX(slot_time, '-', 1)), '%h:%i %p') END ASC")
@@ -347,7 +347,7 @@ class FranchiseeController extends Controller
     {
         $franchisee = $this->getFranchisee($request);
 
-        $subscriptions = Subscription::with(['customer:id,name,phone', 'package'])
+        $subscriptions = Subscription::with(['customer:id,name,phone,address', 'package'])
             ->where('status', 'active')
             ->where(function ($query) use ($franchisee) {
                 $query->where('schedules->franchisee_id', $franchisee->id)

@@ -267,7 +267,7 @@ class WasherController extends Controller
         $completedTasks = Booking::where('washer_id', $washer->id)->where('status', 'completed')->count();
 
         $recentTasks = Booking::where('washer_id', $washer->id)
-            ->with(['customer:id,name,phone', 'vehicle', 'package'])
+            ->with(['customer:id,name,phone,address', 'vehicle', 'package'])
             ->orderBy('booking_date', 'desc')
             ->orderBy('slot_time', 'asc')
             ->limit(5)
@@ -289,7 +289,7 @@ class WasherController extends Controller
         $washer = $this->getAuthenticatedWasher($request);
 
         $query = Booking::where('washer_id', $washer->id)
-            ->with(['customer:id,name,phone,email', 'vehicle', 'package', 'franchisee']);
+            ->with(['customer:id,name,phone,email,address', 'vehicle', 'package', 'franchisee']);
 
         if ($request->has('status') && $request->status !== '') {
             $query->where('status', $request->status);

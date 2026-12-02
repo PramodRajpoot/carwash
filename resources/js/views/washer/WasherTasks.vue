@@ -31,7 +31,7 @@
     <div class="glass-card mb-4 p-4 flex flex-wrap gap-3 items-end" style="background: var(--bg-primary); margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
       <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
         <label style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted);">Search</label>
-        <input v-model="filters.search" class="form-input" placeholder="Order ID, Customer, Plate..." />
+        <input v-model="filters.search" class="form-input" placeholder="Order ID, Customer, Phone, Address, Plate..." />
       </div>
       <div class="form-group" style="min-width: 150px; margin-bottom: 0;">
         <label style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted);">Status</label>
@@ -72,10 +72,14 @@
               <td><strong>#{{ t.id }}</strong></td>
               <td>
                 <div style="font-weight: 600; color: var(--text-primary);">{{ t.customer?.name }}</div>
-                <div style="font-size: 0.75rem; color: var(--text-muted);">
-                  <a :href="'tel:' + t.customer?.phone" style="color: var(--accent-cyan); text-decoration: none;">
-                    📞 {{ t.customer?.phone || 'No Phone' }}
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                  <a v-if="t.customer?.phone" :href="'tel:' + t.customer.phone" style="color: var(--accent-cyan); text-decoration: none;">
+                    📞 {{ t.customer.phone }}
                   </a>
+                  <span v-else>📞 No Phone</span>
+                </div>
+                <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; max-width: 220px; line-height: 1.3; white-space: normal; word-break: break-word;" :title="t.address || t.customer?.address || ''">
+                  📍 {{ t.address || t.customer?.address || 'No Address' }}
                 </div>
               </td>
               <td>
@@ -433,9 +437,11 @@ export default {
           const s = this.filters.search.toLowerCase();
           const matchId = String(t.id).includes(s);
           const matchCustomer = t.customer?.name?.toLowerCase().includes(s);
+          const matchPhone = t.customer?.phone?.toLowerCase().includes(s);
+          const matchAddress = (t.address || t.customer?.address || '').toLowerCase().includes(s);
           const matchPlate = t.vehicle?.plate_number?.toLowerCase().includes(s);
           const matchModel = t.vehicle?.make_model?.toLowerCase().includes(s);
-          if (!matchId && !matchCustomer && !matchPlate && !matchModel) return false;
+          if (!matchId && !matchCustomer && !matchPhone && !matchAddress && !matchPlate && !matchModel) return false;
         }
         if (this.filters.status && t.status !== this.filters.status) {
           return false;

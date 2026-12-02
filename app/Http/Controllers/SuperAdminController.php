@@ -236,7 +236,7 @@ class SuperAdminController extends Controller
 
     public function getAllOrders()
     {
-        return response()->json(Booking::with(['customer:id,name,phone', 'vehicle', 'franchisee', 'package', 'washer.user'])
+        return response()->json(Booking::with(['customer:id,name,phone,email,address', 'vehicle', 'franchisee', 'package', 'washer.user'])
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN 0 ELSE 1 END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN booking_date END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN STR_TO_DATE(TRIM(SUBSTRING_INDEX(slot_time, '-', 1)), '%h:%i %p') END ASC")
@@ -264,6 +264,7 @@ class SuperAdminController extends Controller
             'franchisee_id' => 'nullable|exists:franchisees,id',
             'booking_date'  => 'required|date|after_or_equal:today',
             'slot_time'     => 'required|string',
+            'address'       => 'nullable|string|max:1000',
             'total_price'   => 'required|numeric|min:0',
             'gst_amount'    => 'nullable|numeric|min:0',
             'payment_status'=> 'required|in:unpaid,paid,partially_paid',
@@ -273,6 +274,11 @@ class SuperAdminController extends Controller
             ? (float)$request->gst_amount
             : round((float)$request->total_price * 0.18 / 1.18, 2);
 
+        $customer = User::find($request->customer_id);
+        $bookingAddress = $request->filled('address')
+            ? trim($request->input('address'))
+            : ($customer ? $customer->address : null);
+
         $booking = Booking::create([
             'customer_id'   => $request->customer_id,
             'vehicle_id'    => $request->vehicle_id,
@@ -280,6 +286,7 @@ class SuperAdminController extends Controller
             'franchisee_id' => $request->franchisee_id,
             'booking_date'  => $request->booking_date,
             'slot_time'     => $request->slot_time,
+            'address'       => $bookingAddress,
             'total_price'   => $request->total_price,
             'gst_amount'    => $gstAmount,
             'payment_status'=> $request->payment_status,

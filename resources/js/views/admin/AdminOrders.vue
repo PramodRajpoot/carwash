@@ -33,7 +33,7 @@
       <div class="glass-card mb-4 p-4 flex flex-wrap gap-3 items-end" style="background: var(--bg-primary); margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
         <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
           <label style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted);">Search</label>
-          <input v-model="filters.search" class="form-input" placeholder="ID, Name, Email, Plate..." />
+          <input v-model="filters.search" class="form-input" placeholder="ID, Name, Email, Phone, Address, Plate..." />
         </div>
         <div class="form-group" style="min-width: 140px; margin-bottom: 0;">
           <label style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted);">Status</label>
@@ -105,7 +105,15 @@
               <td>#{{ o.id }}</td>
               <td>
                 <div style="font-weight:600; color:var(--text-primary);">{{ o.customer?.name }}</div>
-                <div style="font-size:0.75rem; color:var(--text-muted);">{{ o.customer?.email }}</div>
+                <div style="font-size:0.75rem; color:var(--text-muted); margin-top: 2px;">
+                  <a v-if="o.customer?.phone" :href="'tel:' + o.customer.phone" style="color: var(--accent-cyan); text-decoration: none;">
+                    📞 {{ o.customer.phone }}
+                  </a>
+                  <span v-else>📞 No Phone</span>
+                </div>
+                <div style="font-size:0.72rem; color:var(--text-muted); margin-top: 3px; max-width: 220px; line-height: 1.3; white-space: normal; word-break: break-word;" :title="o.address || o.customer?.address || ''">
+                  📍 {{ o.address || o.customer?.address || 'No Address' }}
+                </div>
               </td>
               <td>{{ o.vehicle?.make_model }} ({{ o.vehicle?.plate_number }})</td>
               <td>
@@ -372,8 +380,10 @@ export default {
           const matchId = String(o.id).includes(s);
           const matchName = o.customer?.name?.toLowerCase().includes(s);
           const matchEmail = o.customer?.email?.toLowerCase().includes(s);
+          const matchPhone = o.customer?.phone?.toLowerCase().includes(s);
+          const matchAddress = (o.address || o.customer?.address || '').toLowerCase().includes(s);
           const matchPlate = o.vehicle?.plate_number?.toLowerCase().includes(s);
-          if (!matchId && !matchName && !matchEmail && !matchPlate) return false;
+          if (!matchId && !matchName && !matchEmail && !matchPhone && !matchAddress && !matchPlate) return false;
         }
         return true;
       });
