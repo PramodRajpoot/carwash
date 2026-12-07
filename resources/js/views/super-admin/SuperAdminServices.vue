@@ -6,7 +6,6 @@
         <p class="page-subtitle">Manage service categories, service packages, pricing, and images.</p>
       </div>
     </header>
-
     <div class="tabs-container">
       <div class="tabs">
         <button class="tab" :class="{ active: activeTab === 'services' }" @click="activeTab = 'services'">Services / Packages</button>
@@ -34,8 +33,8 @@
         </div>
       </div>
 
-      <!-- Service Sub-filters (All / Main Services / Add-ons) -->
-      <div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem;">
+      <!-- Service Sub-filters (All / Main Services / Add-ons / Outlet) -->
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
         <button 
           class="btn btn-sm" 
           :class="serviceFilter === 'all' ? 'btn-primary' : 'btn-outline'" 
@@ -53,6 +52,12 @@
           :class="serviceFilter === 'addon' ? 'btn-primary' : 'btn-outline'" 
           @click="serviceFilter = 'addon'; servicesCurrentPage = 1">
           ➕ Add-on Services ({{ addonServicesCount }})
+        </button>
+        <button 
+          class="btn btn-sm" 
+          :class="serviceFilter === 'outlet' ? 'btn-primary' : 'btn-outline'" 
+          @click="serviceFilter = 'outlet'; servicesCurrentPage = 1">
+          🏪 Outlet Services ({{ outletServicesCount }})
         </button>
       </div>
 
@@ -623,12 +628,18 @@ export default {
     addonServicesCount() {
       return this.services.filter(s => s.is_addon).length;
     },
+    outletServicesCount() {
+      return this.services.filter(s => this.isOutletService(s)).length;
+    },
     filteredServices() {
       if (this.serviceFilter === 'main') {
         return this.services.filter(s => !s.is_addon);
       }
       if (this.serviceFilter === 'addon') {
         return this.services.filter(s => s.is_addon);
+      }
+      if (this.serviceFilter === 'outlet') {
+        return this.services.filter(s => this.isOutletService(s));
       }
       return this.services;
     },
@@ -668,6 +679,16 @@ export default {
       } catch (error) {
         console.error('Failed to load data', error);
       }
+    },
+    isOutletService(service) {
+      if (!service) return false;
+      if (service.category && service.category.name) {
+        return service.category.name.trim().toLowerCase() === 'outlet';
+      }
+      const outletCategory = this.categories.find(
+        c => c.name && c.name.trim().toLowerCase() === 'outlet'
+      );
+      return !!(outletCategory && Number(service.category_id) === Number(outletCategory.id));
     },
     getDisplayCategory(service) {
       if (service.category && service.category.name) {
@@ -811,10 +832,13 @@ export default {
         };
       } else {
         this.editingService = null;
+        const outletCategory = this.activeCategories.find(
+          c => c.name && c.name.trim().toLowerCase() === 'outlet'
+        );
         this.serviceForm = {
           is_addon: isAddon,
           is_subscription: false,
-          category_id: '',
+          category_id: !isAddon && this.serviceFilter === 'outlet' && outletCategory ? outletCategory.id : '',
           name: '',
           description: '',
           vehicle_type: isAddon ? 'all' : (this.activeServiceTypes[0]?.code || 'sedan'),
