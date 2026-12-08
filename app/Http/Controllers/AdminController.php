@@ -238,6 +238,13 @@ class AdminController extends Controller
 
     public function modifyOrder(Request $request, $id)
     {
+        if (!$request->user() || $request->user()->role !== 'super_admin') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Only super admin users can edit wash bookings.',
+            ], 403);
+        }
+
         $booking = Booking::findOrFail($id);
 
         if ($booking->status === 'completed' || $booking->status === 'cancelled') {

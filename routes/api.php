@@ -274,7 +274,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // ── Super Admin Panel ────────────────────────────────────────────────
 
-    Route::prefix('super-admin')->group(function () {
+    Route::prefix('super-admin')->middleware('super_admin')->group(function () {
         Route::get('/dashboard',     [SuperAdminController::class, 'dashboard']);
 
         // Admin Management
