@@ -2,7 +2,7 @@
   "expo": {
     "name": "Cleanatdoorstep",
     "slug": "cleanatdoorstep",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "cleanatdoorstep",
@@ -19,7 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pramod_kumar12345.cleanatdoorstep",
-      "versionCode": 1,
+      "versionCode": 4,
       "intentFilters": [
         {
           "action": "VIEW",
