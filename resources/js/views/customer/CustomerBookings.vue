@@ -1740,12 +1740,8 @@ export default {
             });
           }
         } else {
-          Swal.fire({
-            icon: 'warning',
-            title: 'Payment Pending',
-            html: `<p>Order status: <strong>${data.order_status || 'Unknown'}</strong></p><p>If you completed the payment, it may take a moment to process. Please refresh the page in a few seconds.</p>`,
-            confirmButtonText: 'OK'
-          });
+          // Do not show a "Payment Pending" modal when the order is not paid/confirmed
+          Swal.close();
         }
       } catch (e) {
         Swal.fire('Verification Failed', 'Unable to verify payment status. Please contact support if money was deducted.', 'error');
