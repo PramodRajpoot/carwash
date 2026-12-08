@@ -6,6 +6,7 @@ import DashboardLayout from '@/layouts/DashboardLayout.vue';
 import HomeView from '@/views/public/HomeView.vue';
 import AboutView from '@/views/public/AboutView.vue';
 import ServicesView from '@/views/public/ServicesView.vue';
+import OutletView from '@/views/public/OutletView.vue';
 import CentersView from '@/views/public/CentersView.vue';
 import PartnerView from '@/views/public/PartnerView.vue';
 import ContactView from '@/views/public/ContactView.vue';
@@ -93,6 +94,7 @@ export const routes = [
             { path: '', name: 'home', component: HomeView },
             { path: 'about', name: 'about', component: AboutView },
             { path: 'services', name: 'services', component: ServicesView },
+            { path: 'outlet', name: 'outlet', component: OutletView },
             { path: 'centers', name: 'centers', component: CentersView },
             { path: 'become-partner', name: 'partner', component: PartnerView },
             { path: 'contact', name: 'contact', component: ContactView },

@@ -604,7 +604,7 @@ tr:hover td { background: rgba(0, 180, 255, 0.04); }
 .navbar-links {
     display: flex;
     align-items: center;
-    gap: 1.75rem;
+    gap: 1.5rem;
     list-style: none;
 }
 .navbar-links a {
@@ -613,6 +613,7 @@ tr:hover td { background: rgba(0, 180, 255, 0.04); }
     font-size: 0.9rem;
     position: relative;
     padding-bottom: 2px;
+    white-space: nowrap;
 }
 .navbar-links a::after {
     content: '';

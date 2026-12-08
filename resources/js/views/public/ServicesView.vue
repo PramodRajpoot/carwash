@@ -40,16 +40,6 @@
             <span>🏠 Home Cleaning</span>
             <span class="badge" style="background: rgba(255,255,255,0.2); font-size: 0.75rem; margin-left: 2px;">{{ counts.home_cleaning }}</span>
           </button>
-          <button
-            type="button"
-            class="btn"
-            :class="activeCategory === 'outlet' ? 'btn-primary' : 'btn-outline'"
-            style="border-radius: 9999px; padding: 0.5rem 1.25rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;"
-            @click="setCategory('outlet')"
-          >
-            <span>🏪 Outlet Services</span>
-            <span class="badge" style="background: rgba(255,255,255,0.2); font-size: 0.75rem; margin-left: 2px;">{{ counts.outlet }}</span>
-          </button>
         </div>
 
         <!-- Dynamic Sub-filter Pills -->
@@ -109,9 +99,8 @@
                   🚗 {{ formatServiceType(pkg) }}
                 </span>
 
-                <span v-if="isOutletService(pkg)" class="badge badge-amber">🏪 Outlet</span>
-                <span v-else class="badge badge-violet">One-Time</span>
-                <span v-if="pkg.custom_badge && pkg.custom_badge.toLowerCase() !== 'outlet'" class="badge" style="background: var(--accent-rose); color: white;">{{ pkg.custom_badge }}</span>
+                <span class="badge badge-violet">One-Time</span>
+                <span v-if="pkg.custom_badge" class="badge" style="background: var(--accent-rose); color: white;">{{ pkg.custom_badge }}</span>
 
                 <!-- Wishlist Heart Button -->
                 <button
@@ -217,7 +206,7 @@
     </section>
 
     <!-- Subscription Plans Section -->
-    <section v-if="activeCategory !== 'outlet' || filteredMonthlyPackages.length > 0" class="section" id="monthly-packages" style="padding-top: 1.5rem; padding-bottom: 3rem;">
+    <section class="section" id="monthly-packages" style="padding-top: 1.5rem; padding-bottom: 3rem;">
       <div class="container">
         <div class="flex justify-between items-center" style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
           <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
@@ -319,7 +308,7 @@ export default {
       serviceTypes: [],
       wishlistIds: [],
       loading: true,
-      activeCategory: 'all', // 'all', 'carwash', 'home_cleaning', 'outlet'
+      activeCategory: 'all', // 'all', 'carwash', 'home_cleaning'
       activeSubFilter: 'all',
       searchQuery: '',
       currentPage: 1,
@@ -327,6 +316,12 @@ export default {
     };
   },
   watch: {
+    '$route.query': {
+      handler() {
+        this.applyRouteQuery();
+      },
+      deep: true,
+    },
     activeCategory() {
       this.currentPage = 1;
     },
@@ -346,12 +341,13 @@ export default {
     },
   },
   computed: {
-    // All active one-time main services (excluding addons and subscription passes)
+    // All active one-time main services (excluding addons, subscription passes, and outlet services)
     oneTimeServices() {
       return this.packages.filter(
         p =>
           !p.is_addon &&
           !p.is_subscription &&
+          !this.isOutletService(p) &&
           (Number(p.frequency_days || 0) < 30 || Number(p.max_bookings || 1) <= 1)
       );
     },
@@ -364,29 +360,20 @@ export default {
 
     // Dynamic carwash / vehicle service type sub-filters (only types having one-time services)
     carwashSubFilters() {
-      const carPkgs = this.oneTimeServices.filter(p => !this.isHomeCleaning(p) && !this.isOutletService(p));
+      const carPkgs = this.oneTimeServices.filter(p => !this.isHomeCleaning(p));
       return this.buildSubFilters(carPkgs, 'All Vehicles', code => this.formatVehicleType(code));
-    },
-
-    // Dynamic outlet service type sub-filters (only types having one-time outlet services)
-    outletSubFilters() {
-      const outletPkgs = this.oneTimeServices.filter(p => this.isOutletService(p));
-      return this.buildSubFilters(outletPkgs, 'All Vehicles', code => this.formatVehicleType(code));
     },
 
     currentSubFilters() {
       if (this.activeCategory === 'home_cleaning') {
         return this.homeSubFilters;
       }
-      if (this.activeCategory === 'outlet') {
-        return this.outletSubFilters;
-      }
       if (this.activeCategory === 'carwash') {
         return this.carwashSubFilters;
       }
       const seen = new Set();
       const combined = [{ label: 'All Vehicles', value: 'all' }];
-      [...this.carwashSubFilters, ...this.outletSubFilters, ...this.homeSubFilters].forEach(item => {
+      [...this.carwashSubFilters, ...this.homeSubFilters].forEach(item => {
         if (item.value !== 'all' && !seen.has(item.value.toLowerCase())) {
           seen.add(item.value.toLowerCase());
           combined.push(item);
@@ -399,9 +386,8 @@ export default {
       const main = this.oneTimeServices;
       return {
         all: main.length,
-        carwash: main.filter(p => !this.isHomeCleaning(p) && !this.isOutletService(p)).length,
+        carwash: main.filter(p => !this.isHomeCleaning(p)).length,
         home_cleaning: main.filter(p => this.isHomeCleaning(p)).length,
-        outlet: main.filter(p => this.isOutletService(p)).length,
       };
     },
 
@@ -422,6 +408,7 @@ export default {
       const monthly = this.packages.filter(
         p =>
           !p.is_addon &&
+          !this.isOutletService(p) &&
           (p.is_subscription ||
             Number(p.frequency_days || 0) >= 30 ||
             Number(p.max_bookings || 1) > 1)
@@ -540,10 +527,8 @@ export default {
       return list.filter(p => {
         // Category check
         const isHome = this.isHomeCleaning(p);
-        const isOutlet = this.isOutletService(p);
-        if (this.activeCategory === 'carwash' && (isHome || isOutlet)) return false;
+        if (this.activeCategory === 'carwash' && isHome) return false;
         if (this.activeCategory === 'home_cleaning' && !isHome) return false;
-        if (this.activeCategory === 'outlet' && !isOutlet) return false;
 
         // Sub-filter check
         if (this.activeSubFilter !== 'all') {
@@ -601,48 +586,7 @@ export default {
       }
     },
 
-    escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    },
-
-    showOutletCallModal(pkg) {
-      const safeName = this.escapeHtml(pkg?.name || 'Outlet Service');
-      const priceText = pkg?.price !== undefined && pkg?.price !== null ? `₹${pkg.price}` : '';
-      Swal.fire({
-        title: 'Book Outlet Service',
-        html: `
-          <div style="text-align: center; font-size: 0.95rem; line-height: 1.6;">
-            <p style="margin-bottom: 0.85rem;">
-              For <strong>${safeName}</strong>${priceText ? ` (<strong>${priceText}</strong>)` : ''}, please call us to book your outlet slot:
-            </p>
-            <a href="tel:+919910226873" style="display: inline-block; padding: 0.65rem 1.25rem; border-radius: 9999px; background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35); color: #0ea5e9; font-weight: 800; font-size: 1.15rem; text-decoration: none;">
-              📞 +91 99102 26873
-            </a>
-          </div>
-        `,
-        icon: 'info',
-        showCancelButton: true,
-        confirmButtonColor: '#0099ff',
-        cancelButtonColor: '#6b7280',
-        confirmButtonText: '📞 Call +91 99102 26873',
-        cancelButtonText: 'Close',
-      }).then((result) => {
-        if (result.isConfirmed) {
-          window.location.href = 'tel:+919910226873';
-        }
-      });
-    },
-
     bookService(pkg) {
-      if (this.isOutletService(pkg)) {
-        this.showOutletCallModal(pkg);
-        return;
-      }
       const isHome = this.isHomeCleaning(pkg);
       if (isHome) {
         Swal.fire({
@@ -675,10 +619,6 @@ export default {
     },
 
     subscribePlan(pkg) {
-      if (this.isOutletService(pkg)) {
-        this.showOutletCallModal(pkg);
-        return;
-      }
       const isHome = this.isHomeCleaning(pkg);
       if (isHome) {
         Swal.fire({
@@ -727,29 +667,44 @@ export default {
         }
       });
     },
+    applyRouteQuery() {
+      if (this.$route.query.category) {
+        const cat = String(this.$route.query.category).toLowerCase();
+        if (cat.includes('home')) {
+          Swal.fire({
+            title: 'Coming Soon',
+            text: 'Home Cleaning service is coming soon!',
+            icon: 'info',
+            confirmButtonColor: '#0099ff'
+          });
+          this.activeCategory = 'all';
+        } else if (cat.includes('car')) {
+          this.activeCategory = 'carwash';
+        } else {
+          this.activeCategory = 'all';
+        }
+      } else {
+        this.activeCategory = 'all';
+      }
+
+      if (this.$route.query.vehicle) {
+        const veh = String(this.$route.query.vehicle).toLowerCase();
+        const match = this.currentSubFilters.find(f => (f.value || '').toLowerCase() === veh);
+        this.activeSubFilter = match ? match.value : 'all';
+      } else {
+        this.activeSubFilter = 'all';
+      }
+
+      if (this.$route.query.search) {
+        this.searchQuery = String(this.$route.query.search);
+      } else {
+        this.searchQuery = '';
+      }
+    },
   },
 
   async mounted() {
-    // Read route query parameters
-    if (this.$route.query.category) {
-      const cat = String(this.$route.query.category).toLowerCase();
-      if (cat.includes('home')) {
-        Swal.fire({
-          title: 'Coming Soon',
-          text: 'Home Cleaning service is coming soon!',
-          icon: 'info',
-          confirmButtonColor: '#0099ff'
-        });
-        this.activeCategory = 'all';
-      } else if (cat.includes('outlet')) {
-        this.activeCategory = 'outlet';
-      } else if (cat.includes('car')) {
-        this.activeCategory = 'carwash';
-      }
-    }
-    if (this.$route.query.search) {
-      this.searchQuery = String(this.$route.query.search);
-    }
+    this.applyRouteQuery();
 
     try {
       const [pkRes, catRes, stRes] = await Promise.allSettled([
@@ -770,6 +725,9 @@ export default {
     } catch (e) {
       console.error('Error fetching services:', e);
     }
+
+    // Re-apply route query once packages & service types are loaded so vehicle sub-filter resolves
+    this.applyRouteQuery();
 
     try {
       const { data: wish } = await axios.get('/api/customer/wishlist');

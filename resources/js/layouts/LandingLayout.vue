@@ -18,6 +18,7 @@
           <li><router-link to="/" @click="menuOpen = false">Home</router-link></li>
           <li><router-link to="/about" @click="menuOpen = false">About Us</router-link></li>
           <li><router-link to="/services" @click="menuOpen = false">Services</router-link></li>
+          <li><router-link to="/outlet" @click="menuOpen = false">Outlet</router-link></li>
           <li><router-link to="/centers" @click="menuOpen = false">Our Centers</router-link></li>
           <li><router-link to="/become-partner" @click="menuOpen = false">Become Partner</router-link></li>
           <li><router-link to="/contact" @click="menuOpen = false">Contact</router-link></li>
@@ -51,10 +52,11 @@
           <div>
             <h4>Services</h4>
             <ul>
-              <li><a href="#">Hatchback Wash</a></li>
-              <li><a href="#">Sedan Detailing</a></li>
-              <li><a href="#">SUV Premium Wash</a></li>
-              <li><a href="#">Bus &amp; Fleet Cleaning</a></li>
+              <li><router-link to="/services?category=carwash&vehicle=hatchback">Hatchback Wash</router-link></li>
+              <li><router-link to="/services?category=carwash&vehicle=sedan">Sedan Detailing</router-link></li>
+              <li><router-link to="/services?category=carwash&vehicle=suv">SUV Premium Wash</router-link></li>
+              <li><router-link to="/services?category=carwash">Bus &amp; Fleet Cleaning</router-link></li>
+              <li><router-link to="/outlet">Outlet</router-link></li>
             </ul>
           </div>
           <div>
