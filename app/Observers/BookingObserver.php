@@ -12,11 +12,10 @@ class BookingObserver
      */
     public function created(Booking $booking): void
     {
-        // For COD, Subscription, or immediate full payment, send booking emails
-        if ($booking->payment_method === 'cod'
-            || $booking->payment_method === 'subscription'
+        // Only send booking confirmation emails once payment is completed (full, >= ₹99 advance, or subscription)
+        if ($booking->payment_method === 'subscription'
             || $booking->payment_status === 'paid'
-            || (float)$booking->paid_amount >= 99
+            || (float) $booking->paid_amount >= 99
         ) {
             BookingNotificationService::sendBookingCreatedNotifications($booking);
         }

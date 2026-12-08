@@ -204,6 +204,13 @@ class WasherController extends Controller
             ], 422);
         }
 
+        if ($booking->payment_method !== 'manual' && !$booking->isSlotBooked() && $request->filled('washer_id')) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Cannot assign a washer to an unpaid booking. At least ₹99 advance or full payment is required.',
+            ], 422);
+        }
+
         $request->validate([
             'washer_id' => 'nullable|exists:washers,id',
         ]);
@@ -261,12 +268,13 @@ class WasherController extends Controller
         $washer = $this->getAuthenticatedWasher($request);
         $today = Carbon::today()->toDateString();
 
-        $totalTasks = Booking::where('washer_id', $washer->id)->count();
-        $todayTasks = Booking::where('washer_id', $washer->id)->whereDate('booking_date', $today)->count();
-        $activeTasks = Booking::where('washer_id', $washer->id)->whereIn('status', ['assigned', 'ongoing'])->count();
-        $completedTasks = Booking::where('washer_id', $washer->id)->where('status', 'completed')->count();
+        $totalTasks = Booking::confirmedOrder()->where('washer_id', $washer->id)->count();
+        $todayTasks = Booking::confirmedOrder()->where('washer_id', $washer->id)->whereDate('booking_date', $today)->count();
+        $activeTasks = Booking::confirmedOrder()->where('washer_id', $washer->id)->whereIn('status', ['assigned', 'ongoing'])->count();
+        $completedTasks = Booking::confirmedOrder()->where('washer_id', $washer->id)->where('status', 'completed')->count();
 
-        $recentTasks = Booking::where('washer_id', $washer->id)
+        $recentTasks = Booking::confirmedOrder()
+            ->where('washer_id', $washer->id)
             ->with(['customer:id,name,phone,address', 'vehicle', 'package'])
             ->orderBy('booking_date', 'desc')
             ->orderBy('slot_time', 'asc')
@@ -288,7 +296,8 @@ class WasherController extends Controller
     {
         $washer = $this->getAuthenticatedWasher($request);
 
-        $query = Booking::where('washer_id', $washer->id)
+        $query = Booking::confirmedOrder()
+            ->where('washer_id', $washer->id)
             ->with(['customer:id,name,phone,email,address', 'vehicle', 'package', 'franchisee']);
 
         if ($request->has('status') && $request->status !== '') {

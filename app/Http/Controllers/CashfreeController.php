@@ -95,7 +95,7 @@ class CashfreeController extends Controller
             }
         } elseif ($booking->payment_type === 'partial' && (float) $booking->paid_amount <= 0) {
             // Paying initial slot booking advance (₹99)
-            $orderAmount = (float) ($booking->advance_amount > 0 ? $booking->advance_amount : 99.00);
+            $orderAmount = (float) ($booking->advance_amount >= 99 ? $booking->advance_amount : 99.00);
         } else {
             // Paying full amount
             $orderAmount = (float) $booking->total_price;
@@ -108,8 +108,15 @@ class CashfreeController extends Controller
             return response()->json(['status' => 'error', 'message' => 'No outstanding balance on this booking.'], 400);
         }
 
-        // Before taking initial payment for an unpaid booking, check if slot is still available
+        // Before taking initial payment for an unpaid booking, check if slot is still available and not passed
         if (!$isPartiallyPaid) {
+            if (\App\Http\Controllers\BookingController::isSlotPassed($booking->booking_date, $booking->slot_time)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'The selected time slot has already passed. Please choose an upcoming slot.'
+                ], 400);
+            }
+
             $activeWashersCount = \App\Models\Washer::where('franchisee_id', $booking->franchisee_id)
                 ->where('status', 'active')
                 ->count();
@@ -321,52 +328,118 @@ class CashfreeController extends Controller
                     }
                     $booking->payment_method = 'online';
                 } elseif ($booking->payment_type === 'partial') {
-                    $advance = (float) ($booking->advance_amount > 0 ? $booking->advance_amount : 99.00);
+                    $advance = (float) ($booking->advance_amount >= 99 ? $booking->advance_amount : 99.00);
 
-                    if ($paidOrderAmount <= ($advance + 1.0) && $paidOrderAmount < $totalPrice) {
-                        // Advance payment of ₹99 completed
-                        $booking->paid_amount = $advance;
-                        $booking->payment_status = 'partially_paid';
-                    } else {
-                        // Remaining balance payment completed
+                    if ($paidOrderAmount >= ($totalPrice - 1.0)) {
+                        // Full balance paid upfront
                         $booking->paid_amount = $totalPrice;
                         $booking->payment_status = 'paid';
                         $booking->payment_method = 'online';
+                    } elseif ($paidOrderAmount >= ($advance - 1.0) && $paidOrderAmount >= 99) {
+                        // Advance payment of at least ₹99 completed
+                        $booking->paid_amount = max($advance, $paidOrderAmount);
+                        $booking->payment_status = 'partially_paid';
+                    } else {
+                        // Insufficient amount paid (< ₹99 and < full) — do NOT book slot
+                        $booking->paid_amount = $paidOrderAmount;
+                        $booking->payment_status = 'failed';
                     }
                 } else {
-                    // Full payment booking completed
-                    $booking->paid_amount = $totalPrice;
-                    $booking->payment_status = 'paid';
-                    $booking->payment_method = 'online';
+                    if ($paidOrderAmount + 1.0 >= $totalPrice) {
+                        // Full payment booking completed
+                        $booking->paid_amount = $totalPrice;
+                        $booking->payment_status = 'paid';
+                        $booking->payment_method = 'online';
+                    } elseif ($paidOrderAmount >= 99) {
+                        $booking->paid_amount = $paidOrderAmount;
+                        $booking->payment_status = 'partially_paid';
+                    } else {
+                        $booking->paid_amount = $paidOrderAmount;
+                        $booking->payment_status = 'failed';
+                    }
                 }
 
                 $booking->save();
 
-                // Synchronize slot bookings count: user has paid full payment or at least ₹99, so slot is booked!
-                \App\Http\Controllers\BookingController::syncSlotBookings(
-                    $booking->franchisee_id,
-                    $booking->booking_date,
-                    $booking->slot_time
-                );
+                if ($booking->isSlotBooked()) {
+                    // Synchronize slot bookings count: user has paid full payment or at least ₹99, so slot is booked!
+                    \App\Http\Controllers\BookingController::syncSlotBookings(
+                        $booking->franchisee_id,
+                        $booking->booking_date,
+                        $booking->slot_time
+                    );
 
-                // Dispatch booking confirmation emails
-                \App\Services\BookingNotificationService::sendBookingCreatedNotifications($booking);
+                    // Dispatch booking confirmation emails
+                    \App\Services\BookingNotificationService::sendBookingCreatedNotifications($booking);
+
+                    // Reward pending e-points to referrer on customer's first paid/booked wash
+                    $customer = $booking->customer;
+                    if ($customer && $customer->referred_by && $customer->first_booking_discount) {
+                        $confirmedCount = Booking::where('customer_id', $customer->id)->slotBooked()->count();
+                        if ($confirmedCount === 1) {
+                            $referrer = \App\Models\User::find($customer->referred_by);
+                            if ($referrer) {
+                                $pendingCommission = (int) round($booking->total_price * 0.10);
+                                $referrer->increment('pending_epoints', $pendingCommission);
+                            }
+                        }
+                    }
+
+                    return response()->json([
+                        'status'         => 'success',
+                        'payment_status' => $booking->payment_status,
+                        'paid_amount'    => $booking->paid_amount,
+                        'total_price'    => $booking->total_price,
+                        'order_status'   => $orderStatus,
+                        'booking_id'     => $booking->id,
+                        'booking'        => $booking,
+                    ]);
+                }
 
                 return response()->json([
-                    'status'         => 'success',
+                    'status'         => 'error',
+                    'message'        => 'Paid amount was insufficient to confirm the slot. At least ₹99 advance or full payment is required.',
                     'payment_status' => $booking->payment_status,
                     'paid_amount'    => $booking->paid_amount,
                     'total_price'    => $booking->total_price,
                     'order_status'   => $orderStatus,
                     'booking_id'     => $booking->id,
-                    'booking'        => $booking,
-                ]);
+                ], 422);
             }
 
             // If not PAID, update booking status accordingly
             if (in_array($orderStatus, ['EXPIRED', 'TERMINATED', 'VOID', 'FAILED'])) {
                 if ($booking->payment_status !== 'partially_paid' && (float)$booking->paid_amount < 99) {
                     $booking->payment_status = 'failed';
+
+                    // Refund any wallet points/earning money reserved for this failed checkout
+                    if ($booking->epoints_used > 0 && $booking->customer) {
+                        $refundPts = (int) $booking->epoints_used;
+                        $booking->customer->increment('e_points', $refundPts);
+                        \App\Models\WalletTransaction::create([
+                            'user_id'     => $booking->customer->id,
+                            'type'        => 'credit',
+                            'amount'      => $refundPts,
+                            'source'      => 'booking_refund',
+                            'status'      => 'confirmed',
+                            'description' => "Refunded {$refundPts} E-Points for failed payment on booking #{$booking->id}",
+                        ]);
+                        $booking->epoints_used = 0;
+                    }
+                    if ($booking->earning_money_used > 0 && $booking->customer) {
+                        $refundMoney = (float) $booking->earning_money_used;
+                        $booking->customer->increment('earning_money', $refundMoney);
+                        \App\Models\WalletTransaction::create([
+                            'user_id'     => $booking->customer->id,
+                            'type'        => 'credit',
+                            'amount'      => $refundMoney,
+                            'source'      => 'booking_earning_refund',
+                            'status'      => 'confirmed',
+                            'description' => "Refunded ₹{$refundMoney} Earning Money for failed payment on booking #{$booking->id}",
+                        ]);
+                        $booking->earning_money_used = 0;
+                    }
+
                     $booking->save();
 
                     \App\Http\Controllers\BookingController::syncSlotBookings(

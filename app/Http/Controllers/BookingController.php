@@ -490,29 +490,17 @@ class BookingController extends Controller
             }
         }
 
-        // Apply E-Points if requested (allowed on rest washes, after first wash is taken/booked)
+        // Calculate potential E-Points & Earning Money deductions before mutating balances
         $epointsUsed = 0;
-        if ($canUsePoints && $request->boolean('use_epoints')) {
-            if ($user->e_points > 0) {
-                $maxPointsAllowed = (int) floor($price * 0.125);
-                $epointsUsed = min($user->e_points, $maxPointsAllowed);
-                if ($epointsUsed > 0) {
-                    $price -= $epointsUsed;
-                    $user->decrement('e_points', $epointsUsed);
-                }
-            }
+        if ($canUsePoints && $request->boolean('use_epoints') && $user->e_points > 0) {
+            $maxPointsAllowed = (int) floor($price * 0.125);
+            $epointsUsed = min($user->e_points, $maxPointsAllowed);
         }
 
-        // Apply Earning Money if requested (allowed on rest washes, after first wash is taken/booked)
+        $priceAfterPoints = $price - $epointsUsed;
         $earningMoneyUsed = 0.00;
-        if ($canUsePoints && $request->boolean('use_earning_money')) {
-            if ($user->earning_money > 0) {
-                $earningMoneyUsed = min($user->earning_money, $price);
-                if ($earningMoneyUsed > 0) {
-                    $price -= $earningMoneyUsed;
-                    $user->decrement('earning_money', $earningMoneyUsed);
-                }
-            }
+        if ($canUsePoints && $request->boolean('use_earning_money') && $user->earning_money > 0) {
+            $earningMoneyUsed = min($user->earning_money, $priceAfterPoints);
         }
 
         // Calculate 18% GST on taxable subtotal
@@ -524,10 +512,26 @@ class BookingController extends Controller
             $advanceAmount = $totalPrice;
             $paymentStatus = 'paid';
         } else {
-            $taxableSubtotal = max(0, (float)$price);
+            $taxableSubtotal = max(0, (float) ($priceAfterPoints - $earningMoneyUsed));
             $gstAmount = (float) round($taxableSubtotal * 0.18);
             $totalPrice = (float) round($taxableSubtotal + $gstAmount);
             $paidAmount = 0.00;
+
+            // Customer cannot book a slot with zero upfront payment (COD full without ₹99 advance)
+            if ($totalPrice > 0 && $request->payment_method === 'cod' && $request->input('payment_type') !== 'partial') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Payment of ₹99 advance or full amount is required to book a carwash slot. Please pay online to confirm your slot.'
+                ], 422);
+            }
+        }
+
+        // Mutate wallet balances only after all validations pass
+        if ($epointsUsed > 0) {
+            $user->decrement('e_points', $epointsUsed);
+        }
+        if ($earningMoneyUsed > 0) {
+            $user->decrement('earning_money', $earningMoneyUsed);
         }
 
         // Determine payment type and advance amount
@@ -542,8 +546,8 @@ class BookingController extends Controller
             }
         }
 
-        // For online payments or advance bookings, mark as pending_payment until Cashfree checkout completes
-        if ($request->payment_method === 'online' || $paymentType === 'partial') {
+        // Require Cashfree payment for any non-zero, non-subscription booking before slot is booked
+        if ($request->payment_method !== 'subscription') {
             if ($totalPrice <= 0) {
                 $paymentStatus = 'paid';
             } else {
@@ -590,8 +594,8 @@ class BookingController extends Controller
         // If payment is pending/failed/unpaid, the slot is NOT booked until payment completes.
         self::syncSlotBookings($franchisee->id, $request->booking_date, $request->slot_time);
 
-        // Send booking confirmation email for COD and subscription bookings
-        if ($request->payment_method === 'cod' || $request->payment_method === 'subscription' || $booking->payment_status === 'paid') {
+        // Send booking confirmation email ONLY if slot is actually booked (full payment, >= ₹99 advance, or subscription)
+        if ($booking->isSlotBooked()) {
             \App\Services\BookingNotificationService::sendBookingCreatedNotifications($booking);
         }
 
@@ -631,9 +635,9 @@ class BookingController extends Controller
             ]);
         }
 
-        // Reward pending e-points to the referrer if this is the customer's first booking
-        if ($user->referred_by && $user->first_booking_discount) {
-            $isFirstBooking = Booking::where('customer_id', $user->id)->count() === 1;
+        // Reward pending e-points to the referrer only once the customer's first booking is actually paid/booked
+        if ($booking->isSlotBooked() && $user->referred_by && $user->first_booking_discount) {
+            $isFirstBooking = Booking::where('customer_id', $user->id)->slotBooked()->count() === 1;
             if ($isFirstBooking) {
                 $referrer = \App\Models\User::find($user->referred_by);
                 if ($referrer) {
@@ -650,10 +654,12 @@ class BookingController extends Controller
             'saved_address' => $user->fresh()->address,
         ];
 
-        // Signal frontend to initiate Cashfree checkout
-        if ($request->payment_method === 'online' && $price > 0) {
+        // Signal frontend to initiate Cashfree checkout whenever payment is required
+        if ($totalPrice > 0 && $request->payment_method !== 'subscription') {
             $responseData['requires_payment'] = true;
-            $responseData['message'] = 'Booking created. Please complete payment.';
+            $responseData['message'] = 'Booking initiated. Please complete payment of '
+                . ($paymentType === 'partial' ? '₹99.00 advance' : '₹' . number_format($totalPrice, 2))
+                . ' to book your slot.';
         }
 
         return response()->json($responseData, 201);
@@ -784,6 +790,13 @@ class BookingController extends Controller
                     'message' => 'Cancelled bookings cannot be rescheduled unless advance payment was completed.'
                 ], 422);
             }
+        }
+
+        if (!$booking->isSlotBooked()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unpaid bookings cannot be rescheduled. Please pay at least ₹99 advance or full amount first.'
+            ], 422);
         }
 
         $request->validate([
@@ -941,6 +954,13 @@ class BookingController extends Controller
                 'status' => 'error',
                 'message' => 'Cannot update payment method for a completed or cancelled booking'
             ], 400);
+        }
+
+        if (!$booking->isSlotBooked()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please pay at least ₹99 advance or full amount online before selecting a payment method for the remaining balance.'
+            ], 422);
         }
 
         $booking->payment_method = $request->payment_method;

@@ -162,6 +162,25 @@ class Booking extends Model
     }
 
     /**
+     * Scope for bookings that represent confirmed orders (paid in full, at least ₹99 advance,
+     * refunded after payment, or manually created by Super Admin).
+     * Unpaid / pending_payment / failed customer bookings with paid_amount < 99 are excluded.
+     */
+    public function scopeConfirmedOrder($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('payment_status', 'paid')
+              ->orWhere('payment_status', 'refunded')
+              ->orWhere('paid_amount', '>=', 99)
+              ->orWhere(function ($sub) {
+                  $sub->where('payment_status', 'partially_paid')
+                      ->where('paid_amount', '>=', 99);
+              })
+              ->orWhere('payment_method', 'manual');
+        });
+    }
+
+    /**
      * Scope for bookings that have actually booked/reserved a slot.
      * Slot is ONLY booked in two cases:
      * 1. User has paid full payment (payment_status == 'paid')

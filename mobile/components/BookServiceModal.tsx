@@ -144,6 +144,7 @@ export default function BookServiceModal({
 
   // Cashfree in-modal checkout state
   const [cashfreeHtml, setCashfreeHtml] = useState<string | null>(null);
+  const [cashfreeOrderId, setCashfreeOrderId] = useState<string | null>(null);
 
   const buildCashfreeCheckoutHtml = (sessionId: string, environment: string = 'sandbox') => {
     const mode = environment.toLowerCase() === 'production' ? 'production' : 'sandbox';
@@ -607,7 +608,7 @@ export default function BookServiceModal({
         slot_time: selectedSlot,
         address: finalAddress.trim(),
         save_as_default_address: !useSavedAddress && saveAsDefaultAddress,
-        payment_method: paymentMethod,
+        payment_method: 'online',
         payment_type: paymentType,
         addon_ids: selectedAddonIds,
         coupon_code: couponDiscount > 0 ? couponCode.trim().toUpperCase() : null,
@@ -623,7 +624,11 @@ export default function BookServiceModal({
       if (res.data?.status === 'success' || res.status === 201) {
         const booking = res.data?.booking;
 
-        if (res.data?.requires_payment && booking) {
+        if (res.data?.requires_payment || calculatedTotal > 0) {
+          if (!booking) {
+            setErrorMsg('Could not initiate booking payment. Please try again.');
+            return;
+          }
           try {
             const orderPayload: any = { booking_id: booking.id, has_water_electricity: true };
             if (paymentType === 'full') {
@@ -639,21 +644,31 @@ export default function BookServiceModal({
             if (cfOrderRes.data?.payment_session_id) {
               const sessionId = cfOrderRes.data.payment_session_id;
               const env = cfOrderRes.data.environment || 'sandbox';
+              setCashfreeOrderId(cfOrderRes.data.cashfree_order_id || null);
               setCashfreeHtml(buildCashfreeCheckoutHtml(sessionId, env));
               setSubmitting(false);
               return;
             }
-          } catch (cfErr) {
+
+            setErrorMsg(cfOrderRes.data?.message || 'Could not start Cashfree payment. Slot was not booked.');
+            return;
+          } catch (cfErr: any) {
             console.error('Failed to create Cashfree order:', cfErr);
+            setErrorMsg(cfErr.response?.data?.message || 'Could not start online payment. Slot was not booked.');
+            return;
           }
         }
 
-        setSuccessBookingId(booking?.id || 1);
-        safeHapticMedium();
-        setTimeout(() => {
-          onSuccess();
-          onClose();
-        }, 1800);
+        if (booking?.payment_status === 'paid') {
+          setSuccessBookingId(booking.id);
+          safeHapticMedium();
+          setTimeout(() => {
+            onSuccess();
+            onClose();
+          }, 1800);
+        } else {
+          setErrorMsg('Payment of ₹99 advance or full amount is required to book a slot.');
+        }
       }
     } catch (err: any) {
       console.error('Booking submission error:', err);
@@ -718,6 +733,39 @@ export default function BookServiceModal({
       resolveLiveLocation();
     }
   }, [visible]);
+
+  const handleVerifyCashfreePayment = async (orderId: string | null) => {
+    if (!orderId) {
+      setCashfreeHtml(null);
+      setErrorMsg('Payment could not be verified. Slot was not booked.');
+      return;
+    }
+    try {
+      const res = await axios.get(`${API_BASE}/api/cashfree/verify/${orderId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (
+        res.data?.status === 'success' &&
+        (res.data?.payment_status === 'paid' || res.data?.payment_status === 'partially_paid')
+      ) {
+        setCashfreeHtml(null);
+        setSuccessBookingId(res.data?.booking?.id || res.data?.booking_id || 1);
+        safeHapticMedium();
+        setTimeout(() => {
+          onSuccess();
+          onClose();
+        }, 1500);
+      } else {
+        setCashfreeHtml(null);
+        setErrorMsg('Payment was not completed. Your slot has not been booked.');
+      }
+    } catch (err: any) {
+      console.error('BookServiceModal payment verify error:', err);
+      setCashfreeHtml(null);
+      setErrorMsg(err.response?.data?.message || 'Unable to verify payment. Slot was not booked.');
+    }
+  };
 
   // Label helpers
   const selectedDateLabel = useMemo(() => {
@@ -801,7 +849,12 @@ export default function BookServiceModal({
               <Text style={styles.paymentBannerText}>
                 Complete Secure Payment with Cashfree
               </Text>
-              <TouchableOpacity onPress={() => setCashfreeHtml(null)}>
+              <TouchableOpacity
+                onPress={() => {
+                  setCashfreeHtml(null);
+                  setErrorMsg('Payment was cancelled. Your slot has not been booked.');
+                }}
+              >
                 <Ionicons name="close-circle" size={20} color="#ffffff" />
               </TouchableOpacity>
             </View>
@@ -818,13 +871,9 @@ export default function BookServiceModal({
                   request.url.includes('cashfree_order_id=') ||
                   request.url.includes('status=success')
                 ) {
-                  setCashfreeHtml(null);
-                  setSuccessBookingId((prev) => prev || 1);
-                  safeHapticMedium();
-                  setTimeout(() => {
-                    onSuccess();
-                    onClose();
-                  }, 1500);
+                  const match = request.url.match(/order_id=([^&]+)/);
+                  const orderId = match ? decodeURIComponent(match[1]) : cashfreeOrderId;
+                  handleVerifyCashfreePayment(orderId);
                   return false;
                 }
                 return true;
@@ -835,13 +884,9 @@ export default function BookServiceModal({
                   nav.url.includes('cashfree_order_id=') ||
                   nav.url.includes('status=success')
                 ) {
-                  setCashfreeHtml(null);
-                  setSuccessBookingId((prev) => prev || 1);
-                  safeHapticMedium();
-                  setTimeout(() => {
-                    onSuccess();
-                    onClose();
-                  }, 1500);
+                  const match = nav.url.match(/order_id=([^&]+)/);
+                  const orderId = match ? decodeURIComponent(match[1]) : cashfreeOrderId;
+                  handleVerifyCashfreePayment(orderId);
                 }
               }}
               style={{ flex: 1 }}
@@ -1479,7 +1524,11 @@ export default function BookServiceModal({
               ) : (
                 <>
                   <Text style={styles.confirmBtnText}>
-                    {paymentType === 'partial' ? 'Book & Pay ₹99' : 'Confirm & Book'}
+                    {paymentType === 'partial'
+                      ? 'Book & Pay ₹99'
+                      : calculatedTotal > 0
+                      ? `Book & Pay ₹${calculatedTotal.toFixed(0)}`
+                      : 'Confirm & Book'}
                   </Text>
                   <Ionicons name="arrow-forward" size={16} color="#ffffff" />
                 </>

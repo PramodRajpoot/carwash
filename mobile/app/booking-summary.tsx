@@ -690,8 +690,8 @@ export default function BookingSummaryScreen() {
       if (res.data?.status === 'success' || res.status === 201) {
         const booking = res.data?.booking;
 
-        // If online payment is required, initialize Cashfree
-        if (booking && calculatedTotal > 0) {
+        // If payment is required, initialize Cashfree — NEVER confirm without verified payment
+        if (booking && (res.data?.requires_payment || calculatedTotal > 0)) {
           try {
             const orderPayload: any = { booking_id: booking.id, has_water_electricity: true };
             if (paymentType === 'full') {
@@ -712,20 +712,29 @@ export default function BookingSummaryScreen() {
               setSubmitting(false);
               return;
             }
+
+            const errMessage = cfOrderRes.data?.message || 'Could not initiate payment gateway. Slot was not booked.';
+            setErrorMsg(errMessage);
+            showSweetAlert('Payment Required', errMessage, 'error');
+            return;
           } catch (cfErr: any) {
             console.error('Failed to create Cashfree order:', cfErr);
-            showSweetAlert(
-              'Payment Setup Failed',
-              cfErr.response?.data?.message || 'Could not initiate online payment. You can pay later from My Washes.',
-              'error'
-            );
+            const errMessage = cfErr.response?.data?.message || 'Could not initiate online payment. Slot was not booked.';
+            setErrorMsg(errMessage);
+            showSweetAlert('Payment Setup Failed', errMessage, 'error');
+            return;
           }
         }
 
-        // Direct confirmation if fully discounted or zero total
-        safeHapticSuccess();
-        playBookingSuccessSound();
-        setVerifiedBooking(booking);
+        // Direct confirmation only when total is ₹0 (fully discounted / wallet-covered) and marked paid
+        if (booking?.payment_status === 'paid') {
+          safeHapticSuccess();
+          playBookingSuccessSound();
+          setVerifiedBooking(booking);
+        } else {
+          setErrorMsg('Payment of ₹99 advance or full amount is required to book this slot.');
+          showSweetAlert('Payment Required', 'Please complete payment to book your slot.', 'warning');
+        }
       }
     } catch (err: any) {
       console.error('Booking submission error:', err.response?.data || err.message || err);
@@ -1837,8 +1846,7 @@ export default function BookingSummaryScreen() {
         statusBarTranslucent
         onRequestClose={() => {
           setCashfreeHtml(null);
-          showSweetAlert('Payment Cancelled', 'You can complete payment anytime from My Washes.', 'info');
-          router.replace('/bookings');
+          showSweetAlert('Slot Not Booked', 'Payment was not completed. Please pay ₹99 advance or full amount to book your slot.', 'info');
         }}
       >
         <SafeAreaView style={styles.cashfreeFullscreen}>
@@ -1862,8 +1870,7 @@ export default function BookingSummaryScreen() {
               style={styles.webViewCloseBtn}
               onPress={() => {
                 setCashfreeHtml(null);
-                showSweetAlert('Payment Cancelled', 'You can complete payment anytime from My Washes.', 'info');
-                router.replace('/bookings');
+                showSweetAlert('Slot Not Booked', 'Payment was not completed. Please pay ₹99 advance or full amount to book your slot.', 'info');
               }}
               activeOpacity={0.7}
             >

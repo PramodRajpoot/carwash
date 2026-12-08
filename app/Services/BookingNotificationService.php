@@ -29,13 +29,12 @@ class BookingNotificationService
                 return false;
             }
 
-            // Do not send if payment is pending for online checkout
-            $isPaidOrCod = $booking->payment_status === 'paid'
-                || (float)$booking->paid_amount >= 99
-                || $booking->payment_method === 'cod'
+            // Do not send if payment is not completed (full payment or at least ₹99 advance required)
+            $isPaidOrConfirmed = $booking->payment_status === 'paid'
+                || (float) $booking->paid_amount >= 99
                 || $booking->payment_method === 'subscription';
 
-            if (!$isPaidOrCod && in_array($booking->payment_status, ['pending_payment', 'unpaid', 'failed'], true)) {
+            if (!$isPaidOrConfirmed) {
                 return false;
             }
 

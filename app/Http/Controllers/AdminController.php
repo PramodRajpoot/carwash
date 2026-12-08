@@ -33,10 +33,11 @@ class AdminController extends Controller
         $activeFranchisees   = Franchisee::where('status', 'active')->count();
         $inactiveFranchisees = Franchisee::where('status', '!=', 'active')->count();
 
-        $upcomingOrders = Booking::whereIn('status', ['pending', 'assigned', 'ongoing'])->count();
+        $upcomingOrders = Booking::confirmedOrder()->whereIn('status', ['pending', 'assigned', 'ongoing'])->count();
         $totalIncome    = Booking::where('status', 'completed')->sum('total_price');
 
-        $stats = Booking::select('status', DB::raw('count(*) as count'))
+        $stats = Booking::confirmedOrder()
+            ->select('status', DB::raw('count(*) as count'))
             ->groupBy('status')
             ->get();
 
@@ -225,7 +226,8 @@ class AdminController extends Controller
 
     public function getOrders(Request $request)
     {
-        $orders = Booking::with(['customer:id,name,phone,email,address', 'vehicle', 'franchisee', 'package', 'washer.user'])
+        $orders = Booking::confirmedOrder()
+            ->with(['customer:id,name,phone,email,address', 'vehicle', 'franchisee', 'package', 'washer.user'])
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN 0 ELSE 1 END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN booking_date END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN STR_TO_DATE(TRIM(SUBSTRING_INDEX(slot_time, '-', 1)), '%h:%i %p') END ASC")
@@ -273,6 +275,19 @@ class AdminController extends Controller
             $data['paid_amount'] = (float) $request->paid_amount;
         }
 
+        $willBePaid = ($request->input('payment_status') === 'paid')
+            || ((float) $request->input('paid_amount', $booking->paid_amount ?? 0) >= 99);
+        if ($booking->payment_method !== 'manual' && !$booking->isSlotBooked() && !$willBePaid && $request->input('status') !== 'cancelled') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Cannot assign or process an unpaid booking. At least ₹99 advance or full payment is required.',
+            ], 422);
+        }
+
+        $oldFranchiseeId = $booking->franchisee_id;
+        $oldDate = $booking->booking_date;
+        $oldSlotTime = $booking->slot_time;
+
         $booking->update($data);
 
         if ($booking->payment_status === 'paid' && $booking->paid_amount < $booking->total_price) {
@@ -282,6 +297,9 @@ class AdminController extends Controller
             $booking->paid_amount = 0;
             $booking->save();
         }
+
+        \App\Http\Controllers\BookingController::syncSlotBookings($oldFranchiseeId, $oldDate, $oldSlotTime);
+        \App\Http\Controllers\BookingController::syncSlotBookings($booking->franchisee_id, $booking->booking_date, $booking->slot_time);
 
         if ($booking->status === 'completed') {
             \App\Services\BookingNotificationService::sendBookingCompletedNotifications($booking);

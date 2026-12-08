@@ -88,11 +88,7 @@ class FranchiseeController extends Controller
         $franchisee = $this->getFranchisee($request);
 
         $orders = Booking::where('franchisee_id', $franchisee->id)
-            ->where(function ($q) {
-                $q->whereIn('payment_status', ['paid', 'partially_paid'])
-                  ->orWhere('payment_method', 'cod')
-                  ->orWhere('payment_method', 'subscription');
-            })
+            ->confirmedOrder()
             ->with(['customer:id,name,phone,email,address', 'vehicle', 'package', 'washer.user'])
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN 0 ELSE 1 END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN booking_date END ASC")
@@ -115,6 +111,13 @@ class FranchiseeController extends Controller
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Completed or cancelled wash bookings cannot be edited.',
+            ], 422);
+        }
+
+        if ($booking->payment_method !== 'manual' && !$booking->isSlotBooked() && $request->input('status') !== 'cancelled' && $request->input('payment_status') !== 'paid') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Cannot process an unpaid booking. At least ₹99 advance or full payment is required.',
             ], 422);
         }
 
@@ -391,6 +394,13 @@ class FranchiseeController extends Controller
             ], 422);
         }
 
+        if ($booking->payment_method !== 'manual' && !$booking->isSlotBooked()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Unpaid bookings cannot be rescheduled. At least ₹99 advance or full payment is required.',
+            ], 422);
+        }
+
         $request->validate([
             'booking_date' => 'required|date|after_or_equal:today',
             'slot_time'    => 'required|string',
@@ -412,11 +422,17 @@ class FranchiseeController extends Controller
             }
         }
 
+        $oldDate = $booking->booking_date;
+        $oldSlotTime = $booking->slot_time;
+
         $booking->update([
             'booking_date' => $request->booking_date,
             'slot_time'    => $request->slot_time,
             'status'       => 'postponed',
         ]);
+
+        \App\Http\Controllers\BookingController::syncSlotBookings($booking->franchisee_id, $oldDate, $oldSlotTime);
+        \App\Http\Controllers\BookingController::syncSlotBookings($booking->franchisee_id, $booking->booking_date, $booking->slot_time);
 
         \App\Models\NotificationLog::create([
             'user_id' => $booking->customer_id,

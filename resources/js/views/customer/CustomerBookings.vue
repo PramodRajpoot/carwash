@@ -1584,7 +1584,15 @@ export default {
           return; // bookingLoading will be reset inside the payment handler
         }
 
-        // For COD / subscription, just show success
+        // Guard: Never confirm a non-zero booking unless payment is already completed
+        if (this.calculatedTotal > 0 && data.booking?.payment_status !== 'paid' && Number(data.booking?.paid_amount || 0) < 99) {
+          this.bookingMsg = 'Payment of ₹99 advance or full amount is required before your slot can be booked.';
+          this.bookingError = true;
+          this.bookingLoading = false;
+          return;
+        }
+
+        // Confirmed (zero-balance / fully-discounted / subscription) booking
         this.bookingMsg = data.message;
         this.bookingError = false;
         const savedCenter = this.bf.franchisee_id || localStorage.getItem('selected_franchisee_id') || '';

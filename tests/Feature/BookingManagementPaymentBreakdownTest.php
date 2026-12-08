@@ -101,7 +101,7 @@ class BookingManagementPaymentBreakdownTest extends TestCase
             'total_price'    => 590.00,
         ]);
 
-        $unpaidCodBooking = Booking::create([
+        $unpaidManualBooking = Booking::create([
             'customer_id'    => $this->customer->id,
             'vehicle_id'     => $this->vehicle->id,
             'franchisee_id'  => $this->franchisee->id,
@@ -111,7 +111,7 @@ class BookingManagementPaymentBreakdownTest extends TestCase
             'address'        => 'Test Address',
             'status'         => 'pending',
             'payment_status' => 'unpaid',
-            'payment_method' => 'cod',
+            'payment_method' => 'manual',
             'payment_type'   => 'full',
             'advance_amount' => 590.00,
             'paid_amount'    => 0.00,
@@ -153,7 +153,7 @@ class BookingManagementPaymentBreakdownTest extends TestCase
             $this->assertEquals(99.0, (float) $partial['advance_paid']);
             $this->assertEquals(491.0, (float) $partial['rest_amount']);
 
-            $unpaid = $orders->firstWhere('id', $unpaidCodBooking->id);
+            $unpaid = $orders->firstWhere('id', $unpaidManualBooking->id);
             $this->assertNotNull($unpaid);
             $this->assertEquals(0.0, (float) $unpaid['advance_paid']);
             $this->assertEquals(590.0, (float) $unpaid['rest_amount']);

@@ -46,7 +46,8 @@ class SuperAdminController extends Controller
             ->get();
 
         // Booking Analytics (Status Count)
-        $bookingAnalytics = Booking::groupBy('status')
+        $bookingAnalytics = Booking::confirmedOrder()
+            ->groupBy('status')
             ->selectRaw('status, count(*) as count')
             ->get();
 
@@ -83,10 +84,10 @@ class SuperAdminController extends Controller
         return response()->json([
             // Cards
             'gross_revenue' => Booking::where('status', 'completed')->sum('total_price'),
-            'total_bookings' => Booking::count(),
-            'pending_bookings' => Booking::where('status', 'pending')->count(),
-            'completed_bookings' => Booking::where('status', 'completed')->count(),
-            'cancelled_bookings' => Booking::where('status', 'cancelled')->count(),
+            'total_bookings' => Booking::confirmedOrder()->count(),
+            'pending_bookings' => Booking::confirmedOrder()->where('status', 'pending')->count(),
+            'completed_bookings' => Booking::confirmedOrder()->where('status', 'completed')->count(),
+            'cancelled_bookings' => Booking::confirmedOrder()->where('status', 'cancelled')->count(),
             'total_subscriptions' => Subscription::count(),
             'active_cities' => Franchisee::whereHas('user', function($q) { $q->where('status', 'active'); })->distinct('city')->count('city'),
             'inactive_cities' => Franchisee::whereHas('user', function($q) { $q->where('status', '!=', 'active'); })->distinct('city')->count('city'),
@@ -236,7 +237,8 @@ class SuperAdminController extends Controller
 
     public function getAllOrders()
     {
-        return response()->json(Booking::with(['customer:id,name,phone,email,address', 'vehicle', 'franchisee', 'package', 'washer.user'])
+        return response()->json(Booking::confirmedOrder()
+            ->with(['customer:id,name,phone,email,address', 'vehicle', 'franchisee', 'package', 'washer.user'])
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN 0 ELSE 1 END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN booking_date END ASC")
             ->orderByRaw("CASE WHEN status IN ('pending', 'assigned', 'ongoing', 'postponed') AND booking_date >= CURDATE() THEN STR_TO_DATE(TRIM(SUBSTRING_INDEX(slot_time, '-', 1)), '%h:%i %p') END ASC")
@@ -319,12 +321,24 @@ class SuperAdminController extends Controller
             ], 422);
         }
 
+        if ($booking->payment_method !== 'manual' && !$booking->isSlotBooked()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Cannot assign center to an unpaid booking. At least ₹99 advance or full payment is required.',
+            ], 422);
+        }
+
         $request->validate(['franchisee_id' => 'required|exists:franchisees,id']);
-        
+
+        $oldFranchiseeId = $booking->franchisee_id;
+
         $booking->update([
             'franchisee_id' => $request->franchisee_id,
             'status' => 'assigned'
         ]);
+
+        \App\Http\Controllers\BookingController::syncSlotBookings($oldFranchiseeId, $booking->booking_date, $booking->slot_time);
+        \App\Http\Controllers\BookingController::syncSlotBookings($booking->franchisee_id, $booking->booking_date, $booking->slot_time);
 
         return response()->json(['status' => 'success', 'message' => 'Booking assigned successfully.', 'booking' => $booking]);
     }
@@ -340,16 +354,29 @@ class SuperAdminController extends Controller
             ], 422);
         }
 
+        if ($booking->payment_method !== 'manual' && !$booking->isSlotBooked()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Cannot reschedule an unpaid booking. At least ₹99 advance or full payment is required.',
+            ], 422);
+        }
+
         $request->validate([
             'booking_date' => 'required|date|after_or_equal:today',
             'slot_time'    => 'required|string'
         ]);
+
+        $oldDate = $booking->booking_date;
+        $oldSlotTime = $booking->slot_time;
 
         $booking->update([
             'booking_date' => $request->booking_date,
             'slot_time'    => $request->slot_time,
             'status'       => $booking->status === 'pending' ? 'pending' : 'postponed'
         ]);
+
+        \App\Http\Controllers\BookingController::syncSlotBookings($booking->franchisee_id, $oldDate, $oldSlotTime);
+        \App\Http\Controllers\BookingController::syncSlotBookings($booking->franchisee_id, $booking->booking_date, $booking->slot_time);
 
         return response()->json(['status' => 'success', 'message' => 'Booking rescheduled successfully.', 'booking' => $booking]);
     }
@@ -362,6 +389,13 @@ class SuperAdminController extends Controller
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Completed or cancelled bookings cannot be edited.',
+            ], 422);
+        }
+
+        if ($booking->payment_method !== 'manual' && !$booking->isSlotBooked()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Cannot modify an unpaid booking. At least ₹99 advance or full payment is required.',
             ], 422);
         }
 
