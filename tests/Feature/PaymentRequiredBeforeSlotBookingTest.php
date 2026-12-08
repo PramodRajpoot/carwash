@@ -274,7 +274,11 @@ class PaymentRequiredBeforeSlotBookingTest extends TestCase
                 'order_amount' => 99.00,
             ], 200),
             "https://sandbox.cashfree.com/pg/orders/{$orderId}/payments" => Http::response([
-                ['cf_payment_id' => 'cf_pay_99_123'],
+                [
+                    'cf_payment_id'  => 'cf_pay_99_123',
+                    'payment_status' => 'SUCCESS',
+                    'payment_amount' => 99.00,
+                ],
             ], 200),
         ]);
 
@@ -376,5 +380,44 @@ class PaymentRequiredBeforeSlotBookingTest extends TestCase
         $this->customer->refresh();
         $this->assertEquals(100, $this->customer->e_points);
         $this->assertEquals(200.00, (float) $this->customer->earning_money);
+    }
+
+    public function test_cashfree_create_order_succeeds_for_advance_booking(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $date = now()->addDay()->toDateString();
+
+        $createResp = $this->postJson('/api/bookings', [
+            'vehicle_id'     => $this->vehicle->id,
+            'franchisee_id'  => $this->franchisee->id,
+            'package_id'     => $this->package->id,
+            'booking_date'   => $date,
+            'slot_time'      => '09:00 AM - 11:00 AM',
+            'address'        => 'Patel Nagar, Bikaner',
+            'payment_method' => 'online',
+            'payment_type'   => 'partial',
+        ])->assertStatus(201);
+
+        $bookingId = $createResp->json('booking.id');
+
+        Http::fake([
+            'https://sandbox.cashfree.com/pg/orders' => Http::response([
+                'order_id'           => 'CW_' . $bookingId . '_TEST',
+                'payment_session_id' => 'session_test_123',
+            ], 200),
+        ]);
+
+        $orderResp = $this->postJson('/api/cashfree/create-order', [
+            'booking_id'            => $bookingId,
+            'payment_split'         => 'full',
+            'has_water_electricity' => true,
+        ]);
+
+        $orderResp->assertStatus(200);
+        $orderResp->assertJson([
+            'status'             => 'success',
+            'payment_session_id' => 'session_test_123',
+            'environment'        => 'sandbox',
+        ]);
     }
 }
