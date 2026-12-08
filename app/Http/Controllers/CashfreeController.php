@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -301,83 +300,124 @@ class CashfreeController extends Controller
             }
 
             if ($orderStatus === 'PAID') {
-                // Fetch payment details to get the payment ID
+                // Apply each confirmed gateway payment only once, including concurrent verification requests.
                 $paymentsResponse = Http::withHeaders([
-                    'x-client-id'     => $credentials['client_id'],
+                    'x-client-id' => $credentials['client_id'],
                     'x-client-secret' => $credentials['client_secret'],
-                    'x-api-version'   => '2023-08-01',
+                    'x-api-version' => '2023-08-01',
                 ])->get($credentials['base_url'] . '/orders/' . $orderId . '/payments');
-
                 $payments = $paymentsResponse->json();
-                if (is_array($payments) && count($payments) > 0) {
-                    $booking->cashfree_payment_id = $payments[0]['cf_payment_id'] ?? null;
+                $payment = is_array($payments) ? collect($payments)->first(fn ($p) =>
+                    is_array($p) && ($p['payment_status'] ?? '') === 'SUCCESS'
+                    && !empty($p['cf_payment_id'])
+                    && abs((float) ($p['payment_amount'] ?? 0) - (float) ($data['order_amount'] ?? 0)) < 0.005
+                ) : null;
+                if (!$paymentsResponse->successful() || !$payment || (float) ($data['order_amount'] ?? 0) <= 0) {
+                    return response()->json(['status' => 'error', 'message' => 'Successful payment could not be confirmed'], 422);
                 }
-
-                $paidOrderAmount = (float) ($data['order_amount'] ?? 0);
-                $totalPrice = (float) $booking->total_price;
-
-                if ($booking->payment_status === 'partially_paid') {
-                    // Accumulate previously paid amount with newly paid amount (e.g. half or full remaining due)
-                    $newPaid = round((float) $booking->paid_amount + $paidOrderAmount, 2);
-                    if ($newPaid >= ($totalPrice - 1.0)) {
-                        $booking->paid_amount = $totalPrice;
-                        $booking->payment_status = 'paid';
-                    } else {
-                        $booking->paid_amount = $newPaid;
-                        $booking->payment_status = 'partially_paid';
+                $applied = \Illuminate\Support\Facades\DB::transaction(function () use (&$booking, $orderId, $payment) {
+                    $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+                    if ($booking->cashfree_order_id !== $orderId) {
+                        throw new \RuntimeException('Booking payment order has changed; please refresh.');
                     }
-                    $booking->payment_method = 'online';
-                } elseif ($booking->payment_type === 'partial') {
-                    $advance = (float) ($booking->advance_amount >= 99 ? $booking->advance_amount : 99.00);
+                    $paymentId = (string) $payment['cf_payment_id'];
 
-                    if ($paidOrderAmount >= ($totalPrice - 1.0)) {
-                        // Full balance paid upfront
-                        $booking->paid_amount = $totalPrice;
-                        $booking->payment_status = 'paid';
+                    // Apply each confirmed Cashfree payment only once.
+                    $applied = \Illuminate\Support\Facades\DB::transaction(function () use (&$booking, $orderId, $payment, $paymentId) {
+                        $booking = Booking::whereKey($booking->id)
+                            ->lockForUpdate()
+                            ->firstOrFail();
+
+                        if ($booking->cashfree_order_id !== $orderId) {
+                            throw new \RuntimeException('Booking payment order has changed; please refresh.');
+                        }
+
+                        // Ignore a repeated verification of the same payment.
+                        if (
+                            (string) $booking->cashfree_payment_id === $paymentId ||
+                            in_array($booking->payment_status, ['paid', 'refunded'], true)
+                        ) {
+                            return false;
+                        }
+
+                        $totalCents = max(0, (int) round((float) $booking->total_price * 100));
+                        $previousCents = max(0, (int) round((float) $booking->paid_amount * 100));
+                        $paymentCents = max(0, (int) round((float) $payment['payment_amount'] * 100));
+
+                        if ($paymentCents <= 0 || $totalCents <= 0) {
+                            return false;
+                        }
+
+                        // Add only this newly confirmed payment; never exceed booking total.
+                        $paidCents = min($totalCents, $previousCents + $paymentCents);
+                        $advanceCents = (int) round(
+                            (float) ($booking->advance_amount >= 99 ? $booking->advance_amount : 99.00) * 100
+                        );
+
+                        $booking->cashfree_payment_id = $paymentId;
+                        $booking->paid_amount = $paidCents / 100;
+
+                        if ($paidCents >= $totalCents) {
+                            $booking->payment_status = 'paid';
+                        } elseif ($paidCents >= $advanceCents) {
+                            $booking->payment_status = 'partially_paid';
+                        } else {
+                            $booking->payment_status = 'failed';
+                        }
+
                         $booking->payment_method = 'online';
-                    } elseif ($paidOrderAmount >= ($advance - 1.0) && $paidOrderAmount >= 99) {
-                        // Advance payment of at least ₹99 completed
-                        $booking->paid_amount = max($advance, $paidOrderAmount);
-                        $booking->payment_status = 'partially_paid';
-                    } else {
-                        // Insufficient amount paid (< ₹99 and < full) — do NOT book slot
-                        $booking->paid_amount = $paidOrderAmount;
-                        $booking->payment_status = 'failed';
-                    }
-                } else {
-                    if ($paidOrderAmount + 1.0 >= $totalPrice) {
-                        // Full payment booking completed
-                        $booking->paid_amount = $totalPrice;
-                        $booking->payment_status = 'paid';
-                        $booking->payment_method = 'online';
-                    } elseif ($paidOrderAmount >= 99) {
-                        $booking->paid_amount = $paidOrderAmount;
-                        $booking->payment_status = 'partially_paid';
-                    } else {
-                        $booking->paid_amount = $paidOrderAmount;
-                        $booking->payment_status = 'failed';
-                    }
-                }
+                        $booking->save();
 
-                $booking->save();
+                        return true;
+                    });
 
-                if ($booking->isSlotBooked()) {
-                    // Synchronize slot bookings count: user has paid full payment or at least ₹99, so slot is booked!
+                    // A repeated verification must not credit the payment or send rewards again.
+                    if (!$applied) {
+                        $booking->refresh();
+
+                        return response()->json([
+                            'status'         => $booking->isSlotBooked() ? 'success' : 'pending',
+                            'payment_status' => $booking->payment_status,
+                            'paid_amount'    => $booking->paid_amount,
+                            'total_price'    => $booking->total_price,
+                            'order_status'   => $orderStatus,
+                            'booking_id'     => $booking->id,
+                            'booking'        => $booking,
+                        ]);
+                    }
+
+                    if (!$booking->isSlotBooked()) {
+                        return response()->json([
+                            'status'         => 'error',
+                            'message'        => 'Paid amount was insufficient to confirm the slot. At least ₹99 advance or full payment is required.',
+                            'payment_status' => $booking->payment_status,
+                            'paid_amount'    => $booking->paid_amount,
+                            'total_price'    => $booking->total_price,
+                            'order_status'   => $orderStatus,
+                            'booking_id'     => $booking->id,
+                        ], 422);
+                    }
+
+                    // Synchronize slot count after a newly applied qualifying payment.
                     \App\Http\Controllers\BookingController::syncSlotBookings(
                         $booking->franchisee_id,
                         $booking->booking_date,
                         $booking->slot_time
                     );
 
-                    // Dispatch booking confirmation emails
+                    // Send booking confirmation notifications.
                     \App\Services\BookingNotificationService::sendBookingCreatedNotifications($booking);
 
-                    // Reward pending e-points to referrer on customer's first paid/booked wash
+                    // Reward the referrer only on the customer's first confirmed booking.
                     $customer = $booking->customer;
                     if ($customer && $customer->referred_by && $customer->first_booking_discount) {
-                        $confirmedCount = Booking::where('customer_id', $customer->id)->slotBooked()->count();
+                        $confirmedCount = Booking::where('customer_id', $customer->id)
+                            ->slotBooked()
+                            ->count();
+
                         if ($confirmedCount === 1) {
                             $referrer = \App\Models\User::find($customer->referred_by);
+
                             if ($referrer) {
                                 $pendingCommission = (int) round($booking->total_price * 0.10);
                                 $referrer->increment('pending_epoints', $pendingCommission);
@@ -394,7 +434,6 @@ class CashfreeController extends Controller
                         'booking_id'     => $booking->id,
                         'booking'        => $booking,
                     ]);
-                }
 
                 return response()->json([
                     'status'         => 'error',
