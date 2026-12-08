@@ -130,7 +130,7 @@ export default {
 
 Greetings of the Day! 👋
 
-Introducing CLEANATDOORSTEP PVT. LTD. — a growing doorstep car wash brand with 80+ outlets across India! 🇮🇳
+Introducing CLEANATDOORSTEP PVT. LTD. — a growing doorstep car wash brand with 90+ Franchises across India! 🇮🇳
 
 💸 ZERO INVESTMENT
 Start earning without investing a single rupee!
@@ -142,10 +142,7 @@ Share our car wash services with your friends, family & contacts.
 Our professional team handles car cleaning. You just refer customers!
 
 💰 EARN ON SUCCESSFUL REFERRALS
-Get rewarded when your referred customers book eligible services.
-
-🏠 DOORSTEP CAR WASH
-Professional car cleaning at home, starting from ₹299!*
+Get rewarded when your referred customers book eligible services
 
 ✨ Your Smartphone Can Become Your Earning Partner!
 
@@ -153,9 +150,7 @@ Professional car cleaning at home, starting from ₹299!*
 👉 ${referralLink}
 
 🚗 CLEANATDOORSTEP
-Refer More • Earn More • Grow Together!
-
-*Service prices and referral rewards are subject to applicable terms.`;
+Refer More • Earn More • Grow Together!`;
     },
     async copy() {
       if (!this.data.referral_code) return;
