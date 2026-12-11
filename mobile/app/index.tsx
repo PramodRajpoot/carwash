@@ -12,7 +12,6 @@ import {
   Modal,
   Alert,
   TextInput,
-  ActivityIndicator,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -26,11 +25,12 @@ import { API_BASE } from '../constants/api';
 import { safeHapticLight, safeHapticMedium, safeHapticWarning } from '../utils/haptics';
 import { showSweetAlert } from '../utils/sweetAlert';
 import AppFooter, { FooterTab } from '../components/AppFooter';
+import HeroBannerSlider, { HeroBannerItem } from '../components/HeroBannerSlider';
 import { useAppTheme } from '../utils/themeManager';
 
+const BANNERS_CACHE_KEY = 'cached_hero_banners_v1';
+
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const BANNER_WIDTH = Math.min(SCREEN_WIDTH - 20, 460);
-const HERO_BANNER_HEIGHT = Math.round(BANNER_WIDTH / 2.2);
 const PROMO_BANNER_WIDTH = Math.min(SCREEN_WIDTH - 8, 520);
 const PROMO_BANNER_HEIGHT = Math.round(PROMO_BANNER_WIDTH * (96 / 455));
 
@@ -56,22 +56,10 @@ export default function HomeScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Database Banners & Services State
-  const [banners, setBanners] = useState<any[]>([]);
+  const [banners, setBanners] = useState<HeroBannerItem[]>([]);
   const [bannersLoading, setBannersLoading] = useState(true);
+  const [bannerRefreshKey, setBannerRefreshKey] = useState(0);
   const [packages, setPackages] = useState<any[]>([]);
-  const [packagesLoading, setPackagesLoading] = useState(true);
-
-  // Hero Carousel State
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const carouselTimer = useRef<any>(null);
-
-  // Helper to format full banner image URLs
-  const getBannerUri = (path?: string) => {
-    if (!path) return null;
-    if (path.startsWith('http')) return path;
-    const clean = path.startsWith('/') ? path : `/${path}`;
-    return `${API_BASE}${clean}`;
-  };
 
   // Dynamic starting prices calculated directly from database packages
   const minPrices = useMemo(() => {
@@ -129,18 +117,46 @@ export default function HomeScreen() {
     }
   }, []);
 
+  // Hydrate cached banners immediately on mount for zero-flicker cold starts
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem(BANNERS_CACHE_KEY)
+      .then((raw) => {
+        if (!mounted || !raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setBanners((prev) => (prev.length > 0 ? prev : parsed));
+            setBannersLoading(false);
+          }
+        } catch {}
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   // Fetch Banners and Packages from Database
   const fetchHomeData = useCallback(async () => {
-    // 1. Database Banners
+    // 1. Database Banners (stale-while-revalidate with AsyncStorage cache)
     try {
       const res = await axios.get(`${API_BASE}/api/banners`, {
+        timeout: 8000,
         headers: {
           'ngrok-skip-browser-warning': 'true',
           'Bypass-Tunnel-Reminder': 'true',
         },
       });
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        setBanners(res.data);
+      if (Array.isArray(res.data)) {
+        const nextBanners: HeroBannerItem[] = res.data;
+        setBanners((prev) => {
+          const prevSig = prev.map((b) => `${b.id ?? ''}:${b.image_path ?? ''}:${b.order ?? ''}`).join('|');
+          const nextSig = nextBanners.map((b) => `${b.id ?? ''}:${b.image_path ?? ''}:${b.order ?? ''}`).join('|');
+          return prevSig === nextSig ? prev : nextBanners;
+        });
+        setBannerRefreshKey((k) => k + 1);
+        AsyncStorage.setItem(BANNERS_CACHE_KEY, JSON.stringify(nextBanners)).catch(() => {});
       }
     } catch (e) {
       console.warn('Failed to fetch banners:', e);
@@ -151,6 +167,7 @@ export default function HomeScreen() {
     // 2. Database Services
     try {
       const res = await axios.get(`${API_BASE}/api/packages?is_addon=false`, {
+        timeout: 8000,
         headers: {
           'ngrok-skip-browser-warning': 'true',
           'Bypass-Tunnel-Reminder': 'true',
@@ -161,8 +178,6 @@ export default function HomeScreen() {
       }
     } catch (e) {
       console.warn('Failed to fetch packages:', e);
-    } finally {
-      setPackagesLoading(false);
     }
   }, []);
 
@@ -239,24 +254,6 @@ export default function HomeScreen() {
       fetchHomeData();
     }, [syncState, fetchHomeData])
   );
-
-  useEffect(() => {
-    syncState();
-    fetchHomeData();
-  }, [syncState, fetchHomeData]);
-
-  // Auto-scroll Hero Carousel
-  useEffect(() => {
-    const count = banners.length > 0 ? banners.length : 3;
-    if (count <= 1) return;
-    carouselTimer.current = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % count);
-    }, 4500);
-
-    return () => {
-      if (carouselTimer.current) clearInterval(carouselTimer.current);
-    };
-  }, [banners.length]);
 
   const onRefresh = async () => {
     safeHapticLight();
@@ -522,47 +519,20 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* ── 1. HERO BANNER CAROUSEL (Database Driven) ── */}
-        <View style={styles.heroSection}>
-          <TouchableOpacity
-            style={styles.heroBannerCard}
-            activeOpacity={0.92}
-            onPress={() => {
-              safeHapticMedium();
-              router.push('/book');
-            }}
-          >
-            {banners.length > 0 && getBannerUri(banners[currentSlide % banners.length]?.image_path) ? (
-              <Image
-                source={{ uri: getBannerUri(banners[currentSlide % banners.length]?.image_path)! }}
-                style={styles.heroBannerImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <Image
-                source={require('../assets/images/home/hero_banner.png')}
-                style={styles.heroBannerImage}
-                resizeMode="cover"
-              />
-            )}
-          </TouchableOpacity>
-
-          {/* Carousel Indicator Dots */}
-          <View style={styles.carouselDotsRow}>
-            {(banners.length > 0 ? banners : [0, 1, 2]).map((_, idx) => (
-              <TouchableOpacity
-                key={idx}
-                onPress={() => setCurrentSlide(idx)}
-                style={[
-                  styles.dot,
-                  (currentSlide % (banners.length || 3)) === idx
-                    ? styles.dotActive
-                    : styles.dotInactive,
-                ]}
-              />
-            ))}
-          </View>
-        </View>
+        {/* ── 1. HERO BANNER CAROUSEL (Database Driven + Cached Smooth Slider) ── */}
+        <HeroBannerSlider
+          banners={banners}
+          loading={bannersLoading}
+          isDark={isDark}
+          apiBase={API_BASE}
+          refreshKey={bannerRefreshKey}
+          autoPlayInterval={5500}
+          transitionDuration={1000}
+          onBannerPress={() => {
+            safeHapticMedium();
+            router.push('/book');
+          }}
+        />
 
         {/* ── 2. QUICK ACTION GRID (4 White Cards) ── */}
         <View style={styles.quickActionsContainer}>
@@ -1336,47 +1306,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingTop: 12,
     paddingBottom: 24,
-  },
-
-  /* ── Hero Banner ── */
-  heroSection: {
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    marginBottom: 14,
-  },
-  heroBannerCard: {
-    width: BANNER_WIDTH,
-    height: HERO_BANNER_HEIGHT,
-    borderRadius: 20,
-    overflow: 'hidden',
-    shadowColor: '#034694',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  heroBannerImage: {
-    width: '100%',
-    height: '100%',
-  },
-  carouselDotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-    gap: 6,
-  },
-  dot: {
-    height: 6,
-    borderRadius: 3,
-  },
-  dotActive: {
-    width: 18,
-    backgroundColor: '#fbbf24', // Active yellow pill
-  },
-  dotInactive: {
-    width: 6,
-    backgroundColor: '#cbd5e1',
   },
 
   /* ── Quick Actions Grid (4 Cards) ── */
