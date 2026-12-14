@@ -55,13 +55,27 @@
     <!-- Dynamic Outlet Services (shown when Outlet packages exist) -->
     <section v-if="outletPackages.length > 0" id="outlet-services" class="section" style="padding: 3.5rem 0 1rem 0;">
       <div class="container">
-        <div class="section-title text-center" style="margin-bottom: 2.5rem;">
+        <div class="section-title text-center" style="margin-bottom: 1.5rem;">
           <span style="display: block; margin-bottom: 0.5rem; text-align: center; color: var(--accent-cyan); font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">AT OUR STUDIOS</span>
           <h2 style="font-size:2.25rem;font-weight:800;color:var(--text-primary);">Featured <span class="text-gradient">Outlet Services</span></h2>
           <p class="text-muted" style="margin-top:0.5rem;">Specialized studio detailing &amp; treatment packages available at our outlets.</p>
         </div>
 
-        <div class="grid grid-3 gap-3">
+        <!-- Vehicle Category Filter Pills -->
+        <div class="flex gap-2 justify-center" style="margin-bottom: 2rem; flex-wrap: wrap;">
+          <button
+            v-for="sub in outletSubFilters"
+            :key="sub.value"
+            type="button"
+            class="btn btn-sm"
+            :class="activeSubFilter === sub.value ? 'btn-primary' : 'btn-outline'"
+            @click="activeSubFilter = sub.value"
+          >
+            {{ sub.label }}
+          </button>
+        </div>
+
+        <div v-if="filteredOutletPackages.length > 0" class="grid grid-3 gap-3">
           <div
             v-for="pkg in paginatedOutletPackages"
             :key="pkg.id"
@@ -70,7 +84,7 @@
           >
             <div>
               <div class="flex justify-between items-center" style="margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.35rem;">
-                <span class="badge badge-cyan">🚗 {{ formatVehicleType(pkg.vehicle_type || 'Vehicle') }}</span>
+                <span class="badge badge-cyan">🚗 {{ formatServiceType(pkg) }}</span>
                 <span class="badge badge-amber">🏪 Outlet</span>
               </div>
               <h4 style="margin-bottom: 0.4rem;">{{ pkg.name }}</h4>
@@ -98,10 +112,15 @@
           </div>
         </div>
 
+        <div v-else class="empty-state" style="padding: 2.5rem 0;">
+          <div class="empty-icon">📦</div>
+          <p>No outlet services found for this selection.</p>
+        </div>
+
         <!-- Pagination for Outlet Services -->
         <div v-if="totalOutletPages > 1" class="flex justify-between items-center pagination-container" style="margin-top: 1.75rem; padding: 1rem 0; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 1rem;">
           <div class="text-muted" style="font-size: 0.85rem;">
-            Showing {{ (currentPage - 1) * perPage + 1 }} to {{ Math.min(currentPage * perPage, outletPackages.length) }} of {{ outletPackages.length }} services
+            Showing {{ (currentPage - 1) * perPage + 1 }} to {{ Math.min(currentPage * perPage, filteredOutletPackages.length) }} of {{ filteredOutletPackages.length }} services
           </div>
 
           <div class="flex gap-1 items-center" style="flex-wrap: wrap;">
@@ -420,6 +439,14 @@
 import ResponsiveBannerSlider from '@/components/ResponsiveBannerSlider.vue';
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import {
+  isOutletService as checkOutletService,
+  formatVehicleType,
+  resolveServiceTypeName,
+  buildSubFilters,
+  matchesSubFilter,
+  getPackageFeatures,
+} from '@/utils/serviceFilters';
 
 export default {
   name: 'OutletView',
@@ -434,6 +461,8 @@ export default {
       currentBannerIndex: 0,
       packages: [],
       categories: [],
+      serviceTypes: [],
+      activeSubFilter: 'all',
       currentPage: 1,
       perPage: 6,
       partnerFeedback: [],
@@ -454,6 +483,25 @@ export default {
     };
   },
   watch: {
+    '$route.query': {
+      handler() {
+        this.applyRouteQuery();
+      },
+      deep: true,
+    },
+    activeSubFilter() {
+      this.currentPage = 1;
+    },
+    outletSubFilters(newFilters) {
+      if (this.activeSubFilter !== 'all') {
+        const exists = newFilters.some(
+          f => (f.value || '').toLowerCase() === this.activeSubFilter.toLowerCase()
+        );
+        if (!exists) {
+          this.activeSubFilter = 'all';
+        }
+      }
+    },
     totalOutletPages(newTotal) {
       if (this.currentPage > newTotal) {
         this.currentPage = newTotal;
@@ -466,12 +514,18 @@ export default {
         .filter(p => !p.is_addon && this.isOutletService(p))
         .sort((a, b) => Number(b.id) - Number(a.id));
     },
+    outletSubFilters() {
+      return buildSubFilters(this.outletPackages, this.serviceTypes, 'All Vehicles', formatVehicleType);
+    },
+    filteredOutletPackages() {
+      return this.outletPackages.filter(p => matchesSubFilter(p, this.activeSubFilter));
+    },
     totalOutletPages() {
-      return Math.ceil(this.outletPackages.length / this.perPage) || 1;
+      return Math.ceil(this.filteredOutletPackages.length / this.perPage) || 1;
     },
     paginatedOutletPackages() {
       const start = (this.currentPage - 1) * this.perPage;
-      return this.outletPackages.slice(start, start + this.perPage);
+      return this.filteredOutletPackages.slice(start, start + this.perPage);
     },
   },
   methods: {
@@ -497,27 +551,26 @@ export default {
       return { name: '', email: '', phone: '', city: '', budget: '', space: '', message: '', latitude: null, longitude: null };
     },
     isOutletService(pkg) {
-      if (!pkg) return false;
-      const cName = (pkg.category?.name || pkg.category_name || '').trim().toLowerCase();
-      if (cName === 'outlet' || cName.includes('outlet')) return true;
-      const outletCategory = Array.isArray(this.categories)
-        ? this.categories.find(c => (c.name || '').trim().toLowerCase() === 'outlet')
-        : null;
-      return !!(outletCategory && Number(pkg.category_id) === Number(outletCategory.id));
+      return checkOutletService(pkg, this.categories);
+    },
+    formatServiceType(pkg) {
+      if (!pkg) return '';
+      return resolveServiceTypeName(pkg.vehicle_type || 'Vehicle', this.serviceTypes, formatVehicleType);
     },
     formatVehicleType(vt) {
-      if (!vt) return '';
-      return vt.replace(/[_-]+/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      return formatVehicleType(vt);
     },
     getFeatures(desc) {
-      if (!desc) return [];
-      let lines = desc.split(/\r?\n|•/);
-      if (lines.length <= 1 && desc.includes(',')) {
-        lines = desc.split(',');
+      return getPackageFeatures(desc);
+    },
+    applyRouteQuery() {
+      if (this.$route.query.vehicle) {
+        const veh = String(this.$route.query.vehicle).toLowerCase();
+        const match = this.outletSubFilters.find(f => (f.value || '').toLowerCase() === veh);
+        this.activeSubFilter = match ? match.value : 'all';
+      } else {
+        this.activeSubFilter = 'all';
       }
-      return lines
-        .map(l => l.trim().replace(/^[-*•]\s*/, ''))
-        .filter(l => l.length > 0);
     },
     escapeHtml(str) {
       return String(str || '')
@@ -661,16 +714,22 @@ export default {
     },
   },
   async mounted() {
-    const [bannerRes, feedbackRes, pkRes, catRes] = await Promise.allSettled([
+    this.applyRouteQuery();
+
+    const [bannerRes, feedbackRes, pkRes, catRes, stRes] = await Promise.allSettled([
       axios.get('/api/banners'),
       axios.get('/api/partner-valuable-feedback'),
       axios.get('/api/packages'),
       axios.get('/api/categories'),
+      axios.get('/api/service-types'),
     ]);
     if (bannerRes.status === 'fulfilled') this.banners = bannerRes.value.data || [];
     if (feedbackRes.status === 'fulfilled') this.partnerFeedback = feedbackRes.value.data || [];
     if (pkRes.status === 'fulfilled') this.packages = pkRes.value.data || [];
     if (catRes.status === 'fulfilled') this.categories = catRes.value.data || [];
+    if (stRes.status === 'fulfilled') this.serviceTypes = stRes.value.data || [];
+
+    this.applyRouteQuery();
   },
 };
 </script>

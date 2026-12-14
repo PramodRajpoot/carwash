@@ -298,6 +298,14 @@
 <script>
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import {
+  isOutletService as checkOutletService,
+  formatVehicleType,
+  resolveServiceTypeName,
+  buildSubFilters,
+  matchesSubFilter,
+  getPackageFeatures,
+} from '@/utils/serviceFilters';
 
 export default {
   name: 'ServicesView',
@@ -418,54 +426,11 @@ export default {
   },
   methods: {
     buildSubFilters(pkgs, allLabel, fallbackFormatter) {
-      const list = [{ label: allLabel, value: 'all' }];
-      const addedCodes = new Set();
-
-      if (Array.isArray(this.serviceTypes)) {
-        this.serviceTypes.forEach(st => {
-          if (st.status === 'active' || !st.status) {
-            const code = (st.code || '').toLowerCase();
-            if (code && code !== 'all') {
-              const count = pkgs.filter(p => (p.vehicle_type || '').toLowerCase() === code).length;
-              if (count > 0 && !addedCodes.has(code)) {
-                addedCodes.add(code);
-                list.push({
-                  label: st.name,
-                  value: st.code,
-                  count,
-                });
-              }
-            }
-          }
-        });
-      }
-
-      pkgs.forEach(p => {
-        const code = (p.vehicle_type || '').toLowerCase();
-        if (code && code !== 'all' && code !== 'home' && !addedCodes.has(code)) {
-          addedCodes.add(code);
-          const count = pkgs.filter(pkg => (pkg.vehicle_type || '').toLowerCase() === code).length;
-          if (count > 0) {
-            list.push({
-              label: fallbackFormatter(code),
-              value: code,
-              count,
-            });
-          }
-        }
-      });
-
-      return list;
+      return buildSubFilters(pkgs, this.serviceTypes, allLabel, fallbackFormatter);
     },
 
     isOutletService(pkg) {
-      if (!pkg) return false;
-      const cName = (pkg.category?.name || pkg.category_name || '').trim().toLowerCase();
-      if (cName === 'outlet' || cName.includes('outlet')) return true;
-      const outletCategory = Array.isArray(this.categories)
-        ? this.categories.find(c => (c.name || '').trim().toLowerCase() === 'outlet')
-        : null;
-      return !!(outletCategory && Number(pkg.category_id) === Number(outletCategory.id));
+      return checkOutletService(pkg, this.categories);
     },
 
     isHomeCleaning(pkg) {
@@ -492,16 +457,11 @@ export default {
         }
         return pkg.category?.name || 'Home Cleaning';
       }
-      const code = (pkg.vehicle_type || '').toLowerCase();
-      const matched = Array.isArray(this.serviceTypes)
-        ? this.serviceTypes.find(st => (st.code || '').toLowerCase() === code)
-        : null;
-      return matched ? matched.name : this.formatVehicleType(pkg.vehicle_type || 'Vehicle');
+      return resolveServiceTypeName(pkg.vehicle_type || 'Vehicle', this.serviceTypes, code => this.formatVehicleType(code));
     },
 
     formatVehicleType(vt) {
-      if (!vt) return '';
-      return vt.replace(/[_-]+/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      return formatVehicleType(vt);
     },
 
     formatHomeType(vt) {
@@ -531,12 +491,8 @@ export default {
         if (this.activeCategory === 'home_cleaning' && !isHome) return false;
 
         // Sub-filter check
-        if (this.activeSubFilter !== 'all') {
-          const target = (this.activeSubFilter || '').toLowerCase();
-          const pvt = (p.vehicle_type || '').toLowerCase();
-          if (pvt !== target && pvt !== 'all') {
-            return false;
-          }
+        if (!matchesSubFilter(p, this.activeSubFilter)) {
+          return false;
         }
 
         // Search Query check
@@ -647,14 +603,7 @@ export default {
     },
 
     getFeatures(desc) {
-      if (!desc) return [];
-      let lines = desc.split(/\r?\n|•/);
-      if (lines.length <= 1 && desc.includes(',')) {
-        lines = desc.split(',');
-      }
-      return lines
-        .map(l => l.trim().replace(/^[-*•]\s*/, ''))
-        .filter(l => l.length > 0);
+      return getPackageFeatures(desc);
     },
 
     goToPage(page) {
