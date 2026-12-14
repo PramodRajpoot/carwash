@@ -53,7 +53,7 @@
     </section>
 
     <!-- Dynamic Outlet Services (shown when Outlet packages exist) -->
-    <section v-if="outletPackages.length > 0" class="section" style="padding: 3.5rem 0 1rem 0;">
+    <section v-if="outletPackages.length > 0" id="outlet-services" class="section" style="padding: 3.5rem 0 1rem 0;">
       <div class="container">
         <div class="section-title text-center" style="margin-bottom: 2.5rem;">
           <span style="display: block; margin-bottom: 0.5rem; text-align: center; color: var(--accent-cyan); font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">AT OUR STUDIOS</span>
@@ -63,7 +63,7 @@
 
         <div class="grid grid-3 gap-3">
           <div
-            v-for="pkg in outletPackages"
+            v-for="pkg in paginatedOutletPackages"
             :key="pkg.id"
             class="glass-card"
             style="display: flex; flex-direction: column; justify-content: space-between; padding: 1.25rem;"
@@ -95,6 +95,55 @@
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Pagination for Outlet Services -->
+        <div v-if="totalOutletPages > 1" class="flex justify-between items-center pagination-container" style="margin-top: 1.75rem; padding: 1rem 0; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 1rem;">
+          <div class="text-muted" style="font-size: 0.85rem;">
+            Showing {{ (currentPage - 1) * perPage + 1 }} to {{ Math.min(currentPage * perPage, outletPackages.length) }} of {{ outletPackages.length }} services
+          </div>
+
+          <div class="flex gap-1 items-center" style="flex-wrap: wrap;">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              :disabled="currentPage === 1"
+              @click="goToOutletPage(currentPage - 1)"
+              style="padding: 0.35rem 0.75rem;"
+            >
+              ← Prev
+            </button>
+
+            <template v-for="page in totalOutletPages" :key="page">
+              <button
+                v-if="page === 1 || page === totalOutletPages || (page >= currentPage - 1 && page <= currentPage + 1)"
+                type="button"
+                class="btn btn-sm"
+                :class="currentPage === page ? 'btn-primary' : 'btn-outline'"
+                @click="goToOutletPage(page)"
+                style="min-width: 34px; padding: 0.35rem 0.6rem; font-weight: 600;"
+              >
+                {{ page }}
+              </button>
+              <span
+                v-else-if="page === currentPage - 2 || page === currentPage + 2"
+                class="text-muted"
+                style="padding: 0 0.25rem;"
+              >
+                ...
+              </span>
+            </template>
+
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              :disabled="currentPage === totalOutletPages"
+              @click="goToOutletPage(currentPage + 1)"
+              style="padding: 0.35rem 0.75rem;"
+            >
+              Next →
+            </button>
           </div>
         </div>
       </div>
@@ -385,6 +434,8 @@ export default {
       currentBannerIndex: 0,
       packages: [],
       categories: [],
+      currentPage: 1,
+      perPage: 6,
       partnerFeedback: [],
       currentFeedbackIndex: 0,
       lightboxOpen: false,
@@ -402,9 +453,25 @@ export default {
       ],
     };
   },
+  watch: {
+    totalOutletPages(newTotal) {
+      if (this.currentPage > newTotal) {
+        this.currentPage = newTotal;
+      }
+    },
+  },
   computed: {
     outletPackages() {
-      return this.packages.filter(p => !p.is_addon && this.isOutletService(p));
+      return this.packages
+        .filter(p => !p.is_addon && this.isOutletService(p))
+        .sort((a, b) => Number(b.id) - Number(a.id));
+    },
+    totalOutletPages() {
+      return Math.ceil(this.outletPackages.length / this.perPage) || 1;
+    },
+    paginatedOutletPackages() {
+      const start = (this.currentPage - 1) * this.perPage;
+      return this.outletPackages.slice(start, start + this.perPage);
     },
   },
   methods: {
@@ -569,6 +636,16 @@ export default {
               p.catch(() => {});
             }
           } catch (e) {}
+        }
+      });
+    },
+    goToOutletPage(page) {
+      if (page < 1 || page > this.totalOutletPages) return;
+      this.currentPage = page;
+      this.$nextTick(() => {
+        const el = document.getElementById('outlet-services');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       });
     },
@@ -956,6 +1033,10 @@ export default {
   color: rgba(255, 255, 255, 0.5);
   font-style: italic;
   line-height: 1.5;
+}
+
+.pagination-container .btn {
+  transition: all 0.2s ease;
 }
 
 @media (max-width: 768px) {
