@@ -160,6 +160,8 @@ class AuthController extends Controller
                     'message' => 'Your franchise account is suspended',
                 ], 403);
             }
+        } elseif ($user->role === 'outlet_manager') {
+            $user->load('assignedFranchisee');
         }
 
         if ($user->status !== 'active') {
@@ -246,6 +248,8 @@ class AuthController extends Controller
         $user = $request->user();
         if ($user->role === 'franchisee') {
             $user->load('franchisee');
+        } elseif ($user->role === 'outlet_manager') {
+            $user->load('assignedFranchisee');
         }
         return response()->json($user);
     }
@@ -269,7 +273,11 @@ class AuthController extends Controller
         return response()->json([
             'status'  => 'success',
             'message' => 'Profile updated successfully',
-            'user'    => $user->fresh($user->role === 'franchisee' ? ['franchisee'] : []),
+            'user'    => $user->fresh(
+                $user->role === 'franchisee'
+                    ? ['franchisee']
+                    : ($user->role === 'outlet_manager' ? ['assignedFranchisee'] : [])
+            ),
         ]);
     }
 

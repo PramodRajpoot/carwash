@@ -49,6 +49,9 @@ import FranchiseeWashers from '@/views/franchisee/FranchiseeWashers.vue';
 import WasherDashboard from '@/views/washer/WasherDashboard.vue';
 import WasherTasks from '@/views/washer/WasherTasks.vue';
 
+// Outlet Manager Views
+import OutletManagerOrders from '@/views/outlet-manager/OutletManagerOrders.vue';
+
 // Admin Views
 import AdminDashboard from '@/views/admin/AdminDashboard.vue';
 import AdminUsers from '@/views/admin/AdminUsers.vue';
@@ -224,6 +227,17 @@ export const routes = [
             { path: '', name: 'washer-dashboard', component: WasherDashboard },
             { path: 'tasks', name: 'washer-tasks', component: WasherTasks },
             { path: 'profile', name: 'washer-profile', component: CustomerProfile },
+        ],
+    },
+
+    // ── Outlet Manager Panel ─────────────────────────────────────
+    {
+        path: '/outlet-panel',
+        component: DashboardLayout,
+        meta: { requiresAuth: true, role: 'outlet_manager' },
+        children: [
+            { path: '', name: 'outlet-manager-orders', component: OutletManagerOrders },
+            { path: 'profile', name: 'outlet-manager-profile', component: CustomerProfile },
         ],
     },
 

@@ -18,6 +18,7 @@ class User extends Authenticatable
         'phone',
         'address',
         'role',
+        'franchisee_id',
         'referral_code',
         'referred_by',
         'referral_coins',
@@ -68,6 +69,11 @@ class User extends Authenticatable
     public function franchisee()
     {
         return $this->hasOne(Franchisee::class);
+    }
+
+    public function assignedFranchisee()
+    {
+        return $this->belongsTo(Franchisee::class, 'franchisee_id');
     }
 
     public function washer()

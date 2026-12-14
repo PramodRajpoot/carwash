@@ -293,5 +293,8 @@ class DatabaseSeeder extends Seeder
             'customer_id' => $customerUser->id,
             'package_id' => $pkg2->id,
         ]);
+
+        // 11. Seed Outlet Manager role user
+        $this->call(OutletManagerSeeder::class);
     }
 }

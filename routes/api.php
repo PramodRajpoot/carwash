@@ -25,6 +25,7 @@ use App\Http\Controllers\CmsController;
 use App\Http\Controllers\PaymentGatewayController;
 use App\Http\Controllers\CashfreeController;
 use App\Http\Controllers\WasherController;
+use App\Http\Controllers\OutletManagerController;
 use App\Http\Controllers\PartnerValuableFeedbackController;
 
 /*
@@ -405,6 +406,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/tasks',                            [WasherController::class, 'washerTasks']);
         Route::match(['put', 'post'], '/tasks/{id}/status', [WasherController::class, 'washerUpdateTaskStatus']);
         Route::post('/tasks/{id}/complete',             [WasherController::class, 'washerUpdateTaskStatus']);
+    });
+
+    // ── Outlet Manager Panel ─────────────────────────────────────────────
+
+    Route::prefix('outlet-manager')->middleware('outlet_manager')->group(function () {
+        Route::get('/services',                          [OutletManagerController::class, 'getServices']);
+        Route::get('/centers',                           [OutletManagerController::class, 'getCenters']);
+        Route::get('/washers',                           [OutletManagerController::class, 'getWashers']);
+        Route::get('/customers',                         [OutletManagerController::class, 'getCustomers']);
+        Route::post('/customers/{id}/vehicles',          [OutletManagerController::class, 'addCustomerVehicle']);
+        Route::get('/orders',                            [OutletManagerController::class, 'getOrders']);
+        Route::post('/orders',                           [OutletManagerController::class, 'createOrder']);
+        Route::post('/orders/assign',                    [OutletManagerController::class, 'assignOrders']);
+        Route::put('/orders/{id}/status',                [OutletManagerController::class, 'updateStatus']);
+        Route::get('/orders/{id}/invoice',               [OutletManagerController::class, 'downloadInvoice']);
     });
 });
 

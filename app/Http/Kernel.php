@@ -66,5 +66,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'franchisee.active' => \App\Http\Middleware\EnsureFranchiseeActive::class,
         'super_admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
+        'outlet_manager' => \App\Http\Middleware\EnsureOutletManager::class,
     ];
 }
