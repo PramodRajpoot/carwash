@@ -11,6 +11,7 @@
           <option value="super_admin">Super Admin</option>
           <option value="admin">Admin</option>
           <option value="franchisee">Franchisee</option>
+          <option value="outlet_manager">Outlet Manager</option>
           <option value="washer">Washer</option>
           <option value="customer">Customer</option>
         </select>
@@ -49,6 +50,12 @@
               <td>
                 <span v-if="u.role === 'franchisee' && u.franchisee" class="text-secondary" style="font-size: 0.85rem; font-weight: 500;">
                   🏡 {{ u.franchisee.center_name }}
+                </span>
+                <span v-else-if="u.role === 'outlet_manager' && u.assigned_franchisee" class="text-secondary" style="font-size: 0.85rem; font-weight: 500;">
+                  🏪 {{ u.assigned_franchisee.center_name }}
+                </span>
+                <span v-else-if="u.role === 'outlet_manager'" class="badge badge-amber" style="font-size: 0.75rem;">
+                  Unassigned
                 </span>
                 <span v-else-if="u.role === 'washer' && u.washer?.franchisee" class="text-secondary" style="font-size: 0.85rem; font-weight: 500;">
                   🏡 {{ u.washer.franchisee.center_name }}
@@ -152,6 +159,7 @@
               <option value="customer">Customer</option>
               <option value="washer">Washer / Cleaning Technician</option>
               <option value="franchisee">Franchisee Partner</option>
+              <option value="outlet_manager">Outlet Manager</option>
               <option value="admin">Administrator</option>
               <option value="super_admin">Super Administrator</option>
             </select>
@@ -163,17 +171,21 @@
             <input v-model="form.password" type="password" class="form-input" placeholder="Min 6 characters" required />
           </div>
 
-          <!-- Center Config details (only if role is washer) -->
-          <div v-if="form.role === 'washer'" style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
+          <!-- Center Config details (only if role is washer or outlet_manager) -->
+          <div v-if="form.role === 'washer' || form.role === 'outlet_manager'" style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
             <h4>🏡 Assign Franchise Center</h4>
             <div class="form-group" style="margin-top: 0.5rem;">
-              <label>Franchise Service Center</label>
-              <select v-model="form.franchisee_id" class="form-select">
-                <option :value="null">-- Unassigned --</option>
+              <label>{{ form.role === 'outlet_manager' ? 'Fixed Outlet Wash Location' : 'Franchise Service Center' }}</label>
+              <select v-model="form.franchisee_id" class="form-select" :required="form.role === 'outlet_manager'">
+                <option v-if="form.role === 'washer'" :value="null">-- Unassigned --</option>
+                <option v-if="form.role === 'outlet_manager'" :value="null" disabled>-- Select Fixed Location --</option>
                 <option v-for="c in centers" :key="c.id" :value="c.id">
                   {{ c.center_name }} ({{ c.city }})
                 </option>
               </select>
+              <small v-if="form.role === 'outlet_manager'" class="text-muted">
+                This location will be fixed for the outlet manager and cannot be changed from the outlet panel.
+              </small>
             </div>
           </div>
 
@@ -322,7 +334,7 @@ export default {
   },
   methods: {
     roleBadge(r) {
-      return { super_admin: 'badge-rose', admin: 'badge-violet', franchisee: 'badge-cyan', washer: 'badge-amber', customer: 'badge-emerald' }[r] || 'badge-cyan';
+      return { super_admin: 'badge-rose', admin: 'badge-violet', franchisee: 'badge-cyan', outlet_manager: 'badge-amber', washer: 'badge-amber', customer: 'badge-emerald' }[r] || 'badge-cyan';
     },
     formatRole(r) {
       return r.toUpperCase().replace('_', ' ');
@@ -369,7 +381,7 @@ export default {
         phone: u.phone || '',
         role: u.role,
         status: u.status,
-        franchisee_id: u.washer?.franchisee_id || null,
+        franchisee_id: u.role === 'outlet_manager' ? (u.franchisee_id || null) : (u.washer?.franchisee_id || null),
         center_name: u.franchisee?.center_name || '',
         city: u.franchisee?.city || '',
         address: u.franchisee?.address || '',

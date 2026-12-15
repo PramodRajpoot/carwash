@@ -34,6 +34,11 @@
           <li><router-link to="/washer/tasks"><span class="nav-icon">🧼</span> My Tasks</router-link></li>
         </template>
 
+        <!-- Outlet Manager Sidebar -->
+        <template v-else-if="role === 'outlet_manager'">
+          <li><router-link to="/outlet-panel"><span class="nav-icon">🏪</span> Outlet Washes</router-link></li>
+        </template>
+
         <!-- Franchisee Sidebar -->
         <template v-else-if="role === 'franchisee'">
           <li><router-link to="/franchisee"><span class="nav-icon">📊</span> Dashboard</router-link></li>
@@ -176,6 +181,7 @@ export default {
         super_admin: '/super-admin',
         'super-admin': '/super-admin',
         washer: '/washer',
+        outlet_manager: '/outlet-panel',
       };
       return (base[this.role] || '/customer') + '/profile';
     },
@@ -187,6 +193,7 @@ export default {
         'customer-offers': 'Offers & Coupons', 'customer-support': 'Help & Support', 'customer-notifications': 'Notifications',
         'customer-wishlist': 'Wishlist', 'customer-profile': 'My Profile',
         'washer-dashboard': 'Washer Station', 'washer-tasks': 'Assigned Tasks', 'washer-profile': 'My Profile',
+        'outlet-manager-orders': 'Outlet Wash Management', 'outlet-manager-profile': 'My Profile',
         'franchisee-dashboard': 'Dashboard', 'franchisee-orders': 'Booking Management', 'franchisee-washers': 'Our Washer Team', 'franchisee-slots': 'Slots Management',
         'franchisee-expenses': 'Expenses',
         'franchisee-reports': 'Reports', 'franchisee-royalty': 'Royalty Management', 'franchisee-subscriptions': 'Subscriptions',

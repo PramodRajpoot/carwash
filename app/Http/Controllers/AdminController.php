@@ -67,7 +67,7 @@ class AdminController extends Controller
 
     public function getUsers(Request $request)
     {
-        $users = User::with(['franchisee', 'washer.franchisee'])->orderBy('created_at', 'desc')->get();
+        $users = User::with(['franchisee', 'assignedFranchisee', 'washer.franchisee'])->orderBy('created_at', 'desc')->get();
         return response()->json($users);
     }
 
@@ -85,19 +85,20 @@ class AdminController extends Controller
             'email'         => 'required|string|email|max:255|unique:users',
             'phone'         => 'nullable|string|max:20',
             'password'      => 'required|string|min:6',
-            'role'          => 'required|string|in:super_admin,admin,franchisee,washer,customer',
+            'role'          => 'required|string|in:super_admin,admin,franchisee,washer,outlet_manager,customer',
             'status'        => 'required|string|in:active,suspended',
             'royalty_percentage' => 'nullable|numeric|min:0',
-            'franchisee_id' => 'nullable|exists:franchisees,id',
+            'franchisee_id' => 'required_if:role,outlet_manager|nullable|exists:franchisees,id',
         ]);
 
         $user = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'phone'    => $request->phone,
-            'password' => Hash::make($request->password),
-            'role'     => $request->role,
-            'status'   => $request->status,
+            'name'          => $request->name,
+            'email'         => $request->email,
+            'phone'         => $request->phone,
+            'password'      => Hash::make($request->password),
+            'role'          => $request->role,
+            'franchisee_id' => $request->role === 'outlet_manager' ? $request->franchisee_id : null,
+            'status'        => $request->status,
         ]);
 
         if ($request->role === 'franchisee') {
@@ -126,7 +127,7 @@ class AdminController extends Controller
         return response()->json([
             'status'  => 'success',
             'message' => 'User created successfully',
-            'user'    => $user->load(['franchisee', 'washer.franchisee']),
+            'user'    => $user->load(['franchisee', 'assignedFranchisee', 'washer.franchisee']),
         ], 201);
     }
 
@@ -137,18 +138,19 @@ class AdminController extends Controller
             'name'          => 'required|string|max:255',
             'email'         => 'required|string|email|max:255|unique:users,email,' . $user->id,
             'phone'         => 'nullable|string|max:20',
-            'role'          => 'required|string|in:super_admin,admin,franchisee,washer,customer',
+            'role'          => 'required|string|in:super_admin,admin,franchisee,washer,outlet_manager,customer',
             'status'        => 'required|string|in:active,inactive,suspended',
             'royalty_percentage' => 'nullable|numeric|min:0',
-            'franchisee_id' => 'nullable|exists:franchisees,id',
+            'franchisee_id' => 'required_if:role,outlet_manager|nullable|exists:franchisees,id',
         ]);
 
         $user->update([
-            'name'   => $request->name,
-            'email'  => $request->email,
-            'phone'  => $request->phone,
-            'role'   => $request->role,
-            'status' => $request->status,
+            'name'          => $request->name,
+            'email'         => $request->email,
+            'phone'         => $request->phone,
+            'role'          => $request->role,
+            'franchisee_id' => $request->role === 'outlet_manager' ? $request->franchisee_id : null,
+            'status'        => $request->status,
         ]);
 
         if ($request->role === 'franchisee' && $user->franchisee) {
@@ -172,7 +174,7 @@ class AdminController extends Controller
         return response()->json([
             'status'  => 'success',
             'message' => 'User updated successfully',
-            'user'    => $user->load(['franchisee', 'washer.franchisee']),
+            'user'    => $user->load(['franchisee', 'assignedFranchisee', 'washer.franchisee']),
         ]);
     }
 

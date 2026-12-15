@@ -92,6 +92,7 @@ export default {
       const map = {
         customer: '/customer',
         washer: '/washer',
+        outlet_manager: '/outlet-panel',
         franchisee: '/franchisee',
         admin: '/admin',
         super_admin: '/super-admin'
