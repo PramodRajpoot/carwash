@@ -1124,13 +1124,41 @@ export default function HomeScreen() {
               </TouchableOpacity>
 
               {isLoggedIn && (
-                <TouchableOpacity
-                  style={[styles.drawerItem, styles.drawerLogoutItem]}
-                  onPress={handleLogout}
-                >
-                  <Ionicons name="log-out-outline" size={20} color="#dc2626" />
-                  <Text style={styles.drawerLogoutText}>Sign Out</Text>
-                </TouchableOpacity>
+                <>
+                  <TouchableOpacity
+                    style={styles.drawerItem}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      router.push('/profile');
+                    }}
+                  >
+                    <Ionicons name="person-circle-outline" size={20} color="#0284c7" />
+                    <Text style={[styles.drawerItemText, isDark && styles.darkDrawerItemText]}>
+                      Profile &amp; Settings
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.drawerItem}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      router.push('/profile?action=delete');
+                    }}
+                  >
+                    <Ionicons name="trash-outline" size={20} color="#dc2626" />
+                    <Text style={[styles.drawerItemText, { color: '#dc2626' }]}>
+                      Delete Account
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.drawerItem, styles.drawerLogoutItem]}
+                    onPress={handleLogout}
+                  >
+                    <Ionicons name="log-out-outline" size={20} color="#dc2626" />
+                    <Text style={styles.drawerLogoutText}>Sign Out</Text>
+                  </TouchableOpacity>
+                </>
               )}
 
               <View style={{ height: 40 }} />

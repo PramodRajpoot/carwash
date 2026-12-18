@@ -11,8 +11,9 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Modal,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
@@ -27,6 +28,7 @@ import AppFooter, { FooterTab } from '../components/AppFooter';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ action?: string }>();
   const { isDark, toggleTheme } = useAppTheme();
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -39,6 +41,11 @@ export default function ProfileScreen() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [activeProfileTab, setActiveProfileTab] = useState<'profile' | 'security'>('profile');
   const [activeFooterTab, setActiveFooterTab] = useState<FooterTab>('profile');
+  const [deletionRequest, setDeletionRequest] = useState<any>(null);
+  const [deletionModalVisible, setDeletionModalVisible] = useState(false);
+  const [deletionReason, setDeletionReason] = useState('');
+  const [deletionConfirmed, setDeletionConfirmed] = useState(false);
+  const [submittingDeletion, setSubmittingDeletion] = useState(false);
 
   const [profileForm, setProfileForm] = useState({
     name: '',
@@ -94,6 +101,25 @@ export default function ProfileScreen() {
           address: meUser.address || '',
         });
         await AsyncStorage.setItem('userData', JSON.stringify(meUser));
+
+        try {
+          const delResp = await axios.get(`${API_BASE}/api/auth/deletion-request`, {
+            headers: {
+              Authorization: `Bearer ${storedToken}`,
+              'Bypass-Tunnel-Reminder': 'true',
+              'ngrok-skip-browser-warning': 'true',
+            },
+          });
+          const reqData = delResp.data?.request || null;
+          setDeletionRequest(reqData);
+          if (params?.action === 'delete' && (!reqData || (reqData.status !== 'pending' && reqData.status !== 'in_review'))) {
+            setDeletionModalVisible(true);
+          }
+        } catch {
+          if (params?.action === 'delete') {
+            setDeletionModalVisible(true);
+          }
+        }
       } catch (error) {
         console.error('Profile fetch error:', error);
         showSweetAlert('Unable to load profile', 'Please try again later.', 'error');
@@ -103,7 +129,7 @@ export default function ProfileScreen() {
     };
 
     bootstrap();
-  }, [router]);
+  }, [router, params?.action]);
 
   const userName = user?.name || 'Customer';
   const userEmail = user?.email || 'customer@example.com';
@@ -270,6 +296,90 @@ export default function ProfileScreen() {
     } finally {
       setUploadingAvatar(false);
     }
+  };
+
+  const submitAccountDeletion = async () => {
+    safeHapticLight();
+    if (!deletionConfirmed) {
+      showSweetAlert('Confirmation required', 'Please confirm that you understand account deletion is permanent.', 'warning');
+      return;
+    }
+
+    if (!token) {
+      showSweetAlert('Session expired', 'Please log in again.', 'warning');
+      router.replace('/login');
+      return;
+    }
+
+    setSubmittingDeletion(true);
+    try {
+      const response = await axios.post(
+        `${API_BASE}/api/auth/deletion-request`,
+        {
+          reason: deletionReason.trim() || null,
+          confirm_deletion: true,
+          source: 'mobile_app',
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Bypass-Tunnel-Reminder': 'true',
+            'ngrok-skip-browser-warning': 'true',
+          },
+        }
+      );
+
+      setDeletionRequest(response.data?.request || null);
+      setDeletionModalVisible(false);
+      setDeletionReason('');
+      setDeletionConfirmed(false);
+      showSweetAlert(
+        'Request Submitted',
+        response.data?.message || 'Your account deletion request has been submitted for verification.',
+        'success'
+      );
+    } catch (error: any) {
+      const message = error.response?.data?.errors
+        ? Object.values(error.response.data.errors).flat().join(' ')
+        : error.response?.data?.message || 'Unable to submit deletion request.';
+      showSweetAlert('Request failed', message, 'error');
+    } finally {
+      setSubmittingDeletion(false);
+    }
+  };
+
+  const cancelAccountDeletion = () => {
+    safeHapticLight();
+    showSweetAlert(
+      'Cancel Deletion Request?',
+      'Do you want to withdraw your pending account deletion request and keep your account active?',
+      'warning',
+      async () => {
+        if (!token) return;
+        setSubmittingDeletion(true);
+        try {
+          const response = await axios.delete(`${API_BASE}/api/auth/deletion-request`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Bypass-Tunnel-Reminder': 'true',
+              'ngrok-skip-browser-warning': 'true',
+            },
+          });
+          setDeletionRequest(response.data?.request || null);
+          showSweetAlert('Request Cancelled', response.data?.message || 'Your deletion request was cancelled.', 'success');
+        } catch (error: any) {
+          const message = error.response?.data?.message || 'Unable to cancel deletion request.';
+          showSweetAlert('Cancel failed', message, 'error');
+        } finally {
+          setSubmittingDeletion(false);
+        }
+      },
+      {
+        showCancel: true,
+        confirmText: 'Yes, Keep Account',
+        cancelText: 'Close',
+      }
+    );
   };
 
   if (loading) {
@@ -518,9 +628,141 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               </View>
             )}
+
+            {/* Account & Data Deletion (Google Play Requirement) */}
+            <View style={[styles.card, styles.dangerCard, isDark && styles.darkDangerCard]}>
+              <View style={styles.cardHeader}>
+                <View style={[styles.cardIcon, { backgroundColor: '#fee2e2' }]}>
+                  <Ionicons name="trash-outline" size={20} color="#dc2626" />
+                </View>
+                <View style={styles.cardTitleWrap}>
+                  <Text style={[styles.cardTitle, isDark && styles.darkCardTitle]}>Account &amp; Data Deletion</Text>
+                  <Text style={[styles.cardSubtitle, isDark && styles.darkCardSubtitle]}>
+                    Request permanent deletion of your Cleanatdoorstep account
+                  </Text>
+                </View>
+              </View>
+
+              {deletionRequest && (deletionRequest.status === 'pending' || deletionRequest.status === 'in_review') ? (
+                <View style={[styles.deletionStatusBox, isDark && styles.darkDeletionStatusBox]}>
+                  <View style={styles.deletionStatusHeader}>
+                    <Text style={[styles.deletionStatusTitle, isDark && { color: '#fbbf24' }]}>
+                      {deletionRequest.status === 'in_review' ? 'Deletion In Review' : 'Deletion Request Pending'}
+                    </Text>
+                    <View style={styles.deletionRefBadge}>
+                      <Text style={styles.deletionRefText}>{deletionRequest.reference_code}</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.helperText, isDark && styles.darkHelperText, { marginTop: 6, marginBottom: 12 }]}>
+                    Our team is verifying your request and will delete your account and personal data within 7 business days.
+                  </Text>
+                  {deletionRequest.status === 'pending' && (
+                    <TouchableOpacity
+                      style={[styles.cancelDeletionButton, isDark && styles.darkCancelDeletionButton]}
+                      onPress={cancelAccountDeletion}
+                      disabled={submittingDeletion}
+                    >
+                      <Text style={[styles.cancelDeletionButtonText, isDark && { color: '#f8fafc' }]}>
+                        {submittingDeletion ? 'Cancelling...' : 'Cancel Deletion Request'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ) : (
+                <View>
+                  <Text style={[styles.helperText, isDark && styles.darkHelperText, { marginTop: 0, marginBottom: 14 }]}>
+                    Permanently delete your Cleanatdoorstep profile, saved vehicles, wishlist, and E-Points wallet. Tax/payment invoice references may be retained up to 7 years for legal compliance.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.dangerButton}
+                    onPress={() => {
+                      safeHapticLight();
+                      setDeletionReason('');
+                      setDeletionConfirmed(false);
+                      setDeletionModalVisible(true);
+                    }}
+                  >
+                    <Ionicons name="trash-outline" size={18} color="#ffffff" />
+                    <Text style={styles.dangerButtonText}>Request Account Deletion</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={deletionModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeletionModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, isDark && styles.darkModalCard]}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalTitle, isDark && styles.darkCardTitle]}>Delete Cleanatdoorstep Account</Text>
+              <TouchableOpacity onPress={() => setDeletionModalVisible(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={isDark ? '#94a3b8' : '#64748b'} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.modalBodyText, isDark && styles.darkHelperText]}>
+              Your account ({userEmail}) and associated personal data (profile, saved vehicles, wishlist, E-Points, and bank/UPI details) will be verified and permanently deleted within 7 business days.
+            </Text>
+
+            <Text style={[styles.modalBodyText, isDark && styles.darkHelperText, { marginTop: 6 }]}>
+              Note: Statutory GST/payment invoice records may be retained in archived form for up to 7 years as required by law.
+            </Text>
+
+            <View style={{ marginTop: 12 }}>
+              <Text style={[styles.label, isDark && styles.darkLabel]}>Reason for Deletion (Optional)</Text>
+              <TextInput
+                value={deletionReason}
+                onChangeText={setDeletionReason}
+                style={[styles.input, styles.textArea, isDark && styles.darkInput, { minHeight: 76 }]}
+                placeholder="Tell us why you want to delete your account..."
+                placeholderTextColor="#94a3b8"
+                multiline
+              />
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[styles.confirmCheckRow, isDark && styles.darkConfirmCheckRow]}
+              onPress={() => setDeletionConfirmed((prev) => !prev)}
+            >
+              <Ionicons
+                name={deletionConfirmed ? 'checkbox' : 'square-outline'}
+                size={22}
+                color={deletionConfirmed ? '#dc2626' : '#64748b'}
+              />
+              <Text style={[styles.confirmCheckText, isDark && styles.darkHelperText]}>
+                I understand that deleting my account is permanent and cannot be undone once processed.
+              </Text>
+            </TouchableOpacity>
+
+            <View style={styles.modalActionsRow}>
+              <TouchableOpacity
+                style={[styles.modalCancelBtn, isDark && styles.darkCancelDeletionButton]}
+                onPress={() => setDeletionModalVisible(false)}
+                disabled={submittingDeletion}
+              >
+                <Text style={[styles.cancelDeletionButtonText, isDark && { color: '#f8fafc' }]}>Keep Account</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalConfirmBtn, (!deletionConfirmed || submittingDeletion) && { opacity: 0.6 }]}
+                onPress={submitAccountDeletion}
+                disabled={submittingDeletion}
+              >
+                <Text style={styles.dangerButtonText}>
+                  {submittingDeletion ? 'Submitting...' : 'Confirm Request'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <AppFooter activeTab={activeFooterTab} isDark={isDark} onTabPress={handleFooterTabPress} />
     </SafeAreaView>
@@ -861,5 +1103,155 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: '#ffffff',
+  },
+  dangerCard: {
+    borderWidth: 1,
+    borderColor: '#fecaca',
+  },
+  darkDangerCard: {
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+  },
+  dangerButton: {
+    backgroundColor: '#dc2626',
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  dangerButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  deletionStatusBox: {
+    backgroundColor: '#fffbeb',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    borderRadius: 14,
+    padding: 14,
+  },
+  darkDeletionStatusBox: {
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  deletionStatusHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  deletionStatusTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#b45309',
+  },
+  deletionRefBadge: {
+    backgroundColor: 'rgba(245, 158, 11, 0.18)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  deletionRefText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#d97706',
+  },
+  cancelDeletionButton: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+  },
+  darkCancelDeletionButton: {
+    backgroundColor: '#1e293b',
+    borderColor: '#334155',
+  },
+  cancelDeletionButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: '#ffffff',
+    borderRadius: 22,
+    padding: 20,
+  },
+  darkModalCard: {
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#1f2937',
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
+    flex: 1,
+    paddingRight: 8,
+  },
+  modalBodyText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#475569',
+  },
+  confirmCheckRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+  },
+  darkConfirmCheckRow: {
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+  },
+  confirmCheckText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#7f1d1d',
+  },
+  modalActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  modalConfirmBtn: {
+    flex: 1,
+    backgroundColor: '#dc2626',
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: 'center',
   },
 });

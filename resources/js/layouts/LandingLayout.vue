@@ -47,6 +47,7 @@
               <li><router-link to="/contact">Contact</router-link></li>
               <li><router-link to="/terms">Terms &amp; Conditions</router-link></li>
               <li><router-link to="/privacy">Privacy Policy</router-link></li>
+              <li><router-link to="/delete-account">Delete Account</router-link></li>
             </ul>
           </div>
           <div>
@@ -69,7 +70,7 @@
           </div>
         </div>
         <div class="footer-bottom">
-          © {{ new Date().getFullYear() }} Cleanatdoorstep. All rights reserved. | <router-link to="/terms" style="color:var(--text-muted)">Terms</router-link> · <router-link to="/privacy" style="color:var(--text-muted)">Privacy</router-link>
+          © {{ new Date().getFullYear() }} Cleanatdoorstep. All rights reserved. | <router-link to="/terms" style="color:var(--text-muted)">Terms</router-link> · <router-link to="/privacy" style="color:var(--text-muted)">Privacy</router-link> · <router-link to="/delete-account" style="color:var(--text-muted)">Delete Account</router-link>
         </div>
       </div>
     </footer>

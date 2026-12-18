@@ -27,6 +27,7 @@ use App\Http\Controllers\CashfreeController;
 use App\Http\Controllers\WasherController;
 use App\Http\Controllers\OutletManagerController;
 use App\Http\Controllers\PartnerValuableFeedbackController;
+use App\Http\Controllers\AccountDeletionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -95,6 +96,9 @@ Route::get('/blog/{slug}', [BlogController::class, 'show']);
 // Cashfree return URL (public — redirect from Cashfree after checkout)
 Route::get('/cashfree/return', [CashfreeController::class, 'handleReturn']);
 
+// Public Account Deletion Request (Google Play compliance)
+Route::post('/account-deletion-request', [AccountDeletionController::class, 'submitPublic']);
+
 // ── Protected Routes (Sanctum) ───────────────────────────────────────────
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -108,6 +112,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/avatar/remove',[AuthController::class, 'removeAvatar']);
     Route::delete('/auth/avatar/remove', [AuthController::class, 'removeAvatar']);
     Route::delete('/auth/avatar',    [AuthController::class, 'deleteAvatar']);
+    Route::get('/auth/deletion-request',    [AccountDeletionController::class, 'myStatus']);
+    Route::post('/auth/deletion-request',   [AccountDeletionController::class, 'submitAuthenticated']);
+    Route::delete('/auth/deletion-request', [AccountDeletionController::class, 'cancelAuthenticated']);
 
     // Booking actions
     Route::get('/bookings/slots',         [BookingController::class, 'checkSlotAvailability']);
@@ -271,6 +278,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/customers',                     [SuperAdminController::class, 'getCustomers']);
         Route::get('/customers/{id}',                [SuperAdminController::class, 'getCustomerDetails']);
         Route::post('/customers/{id}/toggle-status', [SuperAdminController::class, 'toggleCustomerStatus']);
+
+        // Account Deletion Requests
+        Route::get('/deletion-requests',                    [AccountDeletionController::class, 'index']);
+        Route::put('/deletion-requests/{id}',               [AccountDeletionController::class, 'updateStatus']);
+        Route::post('/deletion-requests/{id}/approve-delete', [AccountDeletionController::class, 'approveAndDelete']);
     });
 
     // ── Super Admin Panel ────────────────────────────────────────────────
@@ -397,6 +409,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/tickets',                          [AdminController::class, 'getTickets']);
         Route::put('/tickets/{id}',                     [AdminController::class, 'updateTicket']);
         Route::post('/tickets/{id}',                    [AdminController::class, 'updateTicket']);
+
+        // Account Deletion Requests
+        Route::get('/deletion-requests',                    [AccountDeletionController::class, 'index']);
+        Route::put('/deletion-requests/{id}',               [AccountDeletionController::class, 'updateStatus']);
+        Route::post('/deletion-requests/{id}/approve-delete', [AccountDeletionController::class, 'approveAndDelete']);
     });
 
     // ── Washer Panel ─────────────────────────────────────────────────────

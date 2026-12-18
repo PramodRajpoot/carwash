@@ -145,4 +145,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(WithdrawalRequest::class);
     }
+
+    public function deletionRequests()
+    {
+        return $this->hasMany(AccountDeletionRequest::class);
+    }
 }

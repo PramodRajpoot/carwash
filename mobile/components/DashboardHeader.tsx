@@ -386,6 +386,24 @@ export default function DashboardHeader({
 
               <TouchableOpacity
                 activeOpacity={0.75}
+                style={[styles.dropdownItem, isDark && styles.dropdownItemDark]}
+                onPress={() => {
+                  setMenuVisible(false);
+                  router.push('/profile?action=delete');
+                }}
+              >
+                <View style={[styles.menuItemIcon, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.16)' : '#fef2f2' }]}>
+                  <Ionicons name="trash-outline" size={20} color="#dc2626" />
+                </View>
+                <View style={styles.menuItemTextCol}>
+                  <Text style={[styles.menuItemTitle, isDark && styles.menuItemTitleDark]}>Delete Account</Text>
+                  <Text style={[styles.menuItemSub, isDark && styles.menuItemSubDark]}>Request permanent account deletion</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={isDark ? '#64748b' : '#94a3b8'} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.75}
                 style={[styles.dropdownItem, styles.menuItemLogout, isDark && styles.menuItemLogoutDark]}
                 onPress={handleLogout}
               >

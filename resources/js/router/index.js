@@ -14,6 +14,7 @@ import BlogView from '@/views/public/BlogView.vue';
 import BlogPostView from '@/views/public/BlogPostView.vue';
 import TermsView from '@/views/public/TermsView.vue';
 import PrivacyView from '@/views/public/PrivacyView.vue';
+import DeleteAccountView from '@/views/public/DeleteAccountView.vue';
 
 // Auth Views
 import LoginView from '@/views/auth/LoginView.vue';
@@ -66,6 +67,7 @@ import AdminReferrals from '@/views/admin/AdminReferrals.vue';
 import AdminBlog from '@/views/admin/AdminBlog.vue';
 import AdminTickets from '@/views/admin/AdminTickets.vue';
 import AdminPartners from '@/views/admin/AdminPartners.vue';
+import AdminDeletionRequests from '@/views/admin/AdminDeletionRequests.vue';
 
 // Super Admin Views
 import SuperAdminDashboard from '@/views/super-admin/SuperAdminDashboard.vue';
@@ -105,6 +107,7 @@ export const routes = [
             { path: 'blog/:slug', name: 'blog-post', component: BlogPostView },
             { path: 'terms', name: 'terms', component: TermsView },
             { path: 'privacy', name: 'privacy', component: PrivacyView },
+            { path: 'delete-account', name: 'delete-account', component: DeleteAccountView },
         ],
     },
 
@@ -172,6 +175,7 @@ export const routes = [
             { path: 'blog', name: 'admin-blog', component: AdminBlog },
             { path: 'customers', name: 'admin-customers', component: () => import('@/views/super-admin/SuperAdminCustomers.vue') },
             { path: 'tickets', name: 'admin-tickets', component: AdminTickets },
+            { path: 'deletion-requests', name: 'admin-deletion-requests', component: AdminDeletionRequests },
             { path: 'profile', name: 'admin-profile', component: CustomerProfile },
         ],
     },
@@ -208,6 +212,7 @@ export const routes = [
             { path: 'coupons', name: 'superadmin-coupons', component: AdminCoupons },
             { path: 'blog', name: 'superadmin-blog', component: AdminBlog },
             { path: 'tickets', name: 'superadmin-tickets', component: AdminTickets },
+            { path: 'deletion-requests', name: 'superadmin-deletion-requests', component: AdminDeletionRequests },
             { path: 'partners', name: 'superadmin-partners', component: AdminPartners },
             { path: 'reports', name: 'superadmin-reports', component: AdminReports },
             { path: 'payment-gateway', name: 'superadmin-payment-gateway', component: SuperAdminPaymentGateway },

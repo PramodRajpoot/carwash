@@ -148,6 +148,91 @@
           </div>
         </div>
 
+        <!-- Account Deletion -->
+        <div v-if="user.role !== 'super_admin'" class="form-card danger-card">
+          <div class="form-card-header">
+            <div class="form-icon-wrap danger">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            </div>
+            <div>
+              <h3>Account &amp; Data Deletion</h3>
+              <p class="text-muted" style="font-size:0.8rem;margin-top:0.15rem">Request permanent deletion of your Cleanatdoorstep account</p>
+            </div>
+          </div>
+
+          <div class="form-body">
+            <div v-if="deletionRequest && (deletionRequest.status === 'pending' || deletionRequest.status === 'in_review')" class="deletion-status-box">
+              <div class="deletion-status-head">
+                <strong>Deletion Request {{ deletionRequest.status === 'in_review' ? 'In Review' : 'Pending Verification' }}</strong>
+                <span class="deletion-ref">{{ deletionRequest.reference_code }}</span>
+              </div>
+              <p class="text-muted" style="font-size:0.84rem;margin:0.45rem 0 0.85rem;line-height:1.55;">
+                Your request was submitted on {{ formatDateTime(deletionRequest.created_at) }}. Our team will verify and permanently delete your account within 7 business days.
+              </p>
+              <button
+                v-if="deletionRequest.status === 'pending'"
+                type="button"
+                class="btn btn-outline btn-sm"
+                :disabled="deletionLoading"
+                @click="cancelDeletionRequest"
+              >
+                {{ deletionLoading ? 'Cancelling…' : 'Cancel Deletion Request' }}
+              </button>
+            </div>
+
+            <div v-else>
+              <p class="text-muted" style="font-size:0.85rem;line-height:1.6;margin:0 0 0.85rem;">
+                Deleting your account permanently removes your profile, saved vehicles, wishlist, E-Points wallet, bank/UPI details, and active sessions. Completed payment/GST records may be retained in archived form for up to 7 years for statutory compliance.
+              </p>
+              <div v-if="deletionRequest && deletionRequest.status === 'rejected'" class="msg msg-error" style="margin-bottom:0.85rem;">
+                Previous request ({{ deletionRequest.reference_code }}) was rejected{{ deletionRequest.admin_notes ? ': ' + deletionRequest.admin_notes : '.' }}
+              </div>
+              <div v-if="deletionMsg" :class="['msg', deletionMsgType === 'error' ? 'msg-error' : 'msg-success']">{{ deletionMsg }}</div>
+              <div class="form-actions" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+                <router-link to="/delete-account" class="text-muted" style="font-size:0.82rem;text-decoration:underline;">View full deletion &amp; retention policy</router-link>
+                <button type="button" class="btn btn-danger-outline btn-sm" @click="openDeletionModal">
+                  Request Account Deletion
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Account Deletion Confirmation Modal -->
+    <div v-if="showDeletionModal" class="modal-overlay" @click.self="showDeletionModal = false">
+      <div class="modal-content" style="max-width:500px;width:94%;">
+        <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h3 style="margin:0;">Request Account Deletion</h3>
+          <button type="button" class="close-btn" @click="showDeletionModal = false">&times;</button>
+        </div>
+        <p class="text-muted" style="font-size:0.86rem;line-height:1.6;margin-bottom:1rem;">
+          Your Cleanatdoorstep account (<strong>{{ user.email }}</strong>) and associated personal data will be verified by our admin team and permanently deleted within 7 business days.
+        </p>
+        <div class="field" style="margin-bottom:1rem;">
+          <label for="deletion-reason">Reason for leaving (Optional)</label>
+          <textarea
+            id="deletion-reason"
+            v-model="deletionForm.reason"
+            class="form-input"
+            rows="3"
+            placeholder="Let us know why you are deleting your account..."
+            style="resize:vertical;"
+          ></textarea>
+        </div>
+        <label class="deletion-confirm-check">
+          <input type="checkbox" v-model="deletionForm.confirm_deletion" />
+          <span>I understand that once processed, my account and personal data cannot be recovered.</span>
+        </label>
+        <div v-if="deletionModalError" class="msg msg-error" style="margin-top:0.75rem;">{{ deletionModalError }}</div>
+        <div style="display:flex;justify-content:flex-end;gap:0.75rem;margin-top:1.25rem;">
+          <button type="button" class="btn btn-ghost btn-sm" @click="showDeletionModal = false">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm" :disabled="deletionLoading" @click="submitDeletionRequest">
+            {{ deletionLoading ? 'Submitting…' : 'Confirm Deletion Request' }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -166,6 +251,13 @@ export default {
       pwdLoading: false, pwdError: '', pwdSuccess: '',
       avatarUploading: false, avatarMsg: '', avatarMsgType: '',
       showPwd: { current: false, new: false, confirm: false },
+      deletionRequest: null,
+      deletionLoading: false,
+      deletionMsg: '',
+      deletionMsgType: 'success',
+      showDeletionModal: false,
+      deletionModalError: '',
+      deletionForm: { reason: '', confirm_deletion: false },
     };
   },
   computed: {
@@ -179,6 +271,7 @@ export default {
   },
   mounted() {
     this.loadProfile();
+    this.loadDeletionStatus();
   },
   methods: {
     async loadProfile() {
@@ -267,6 +360,67 @@ export default {
         const errs = err.response?.data?.errors;
         this.pwdError = errs ? Object.values(errs).flat().join(' ') : (err.response?.data?.message || 'Password change failed.');
       } finally { this.pwdLoading = false; }
+    },
+
+    formatDateTime(d) {
+      if (!d) return '—';
+      return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    },
+
+    async loadDeletionStatus() {
+      try {
+        const { data } = await axios.get('/api/auth/deletion-request');
+        this.deletionRequest = data.request || null;
+      } catch (e) {}
+    },
+
+    openDeletionModal() {
+      this.deletionModalError = '';
+      this.deletionForm = { reason: '', confirm_deletion: false };
+      this.showDeletionModal = true;
+    },
+
+    async submitDeletionRequest() {
+      this.deletionModalError = '';
+      if (!this.deletionForm.confirm_deletion) {
+        this.deletionModalError = 'Please confirm that you understand deletion is permanent.';
+        return;
+      }
+      this.deletionLoading = true;
+      try {
+        const { data } = await axios.post('/api/auth/deletion-request', {
+          reason: this.deletionForm.reason,
+          confirm_deletion: this.deletionForm.confirm_deletion,
+          source: 'web_profile',
+        });
+        this.deletionRequest = data.request;
+        this.showDeletionModal = false;
+        this.deletionMsg = data.message;
+        this.deletionMsgType = 'success';
+      } catch (err) {
+        const errs = err.response?.data?.errors;
+        this.deletionModalError = errs
+          ? Object.values(errs).flat().join(' ')
+          : (err.response?.data?.message || 'Failed to submit deletion request.');
+      } finally {
+        this.deletionLoading = false;
+      }
+    },
+
+    async cancelDeletionRequest() {
+      this.deletionLoading = true;
+      this.deletionMsg = '';
+      try {
+        const { data } = await axios.delete('/api/auth/deletion-request');
+        this.deletionRequest = data.request;
+        this.deletionMsg = data.message || 'Deletion request cancelled.';
+        this.deletionMsgType = 'success';
+      } catch (err) {
+        this.deletionMsg = err.response?.data?.message || 'Failed to cancel deletion request.';
+        this.deletionMsgType = 'error';
+      } finally {
+        this.deletionLoading = false;
+      }
     },
   },
 };
@@ -545,5 +699,89 @@ export default {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+.form-icon-wrap.danger {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+
+.danger-card {
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+.btn-danger-outline {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  cursor: pointer;
+}
+
+.btn-danger-outline:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.deletion-status-box {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.deletion-status-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.deletion-ref {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--accent-amber);
+}
+
+.deletion-confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.07);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.deletion-confirm-check input {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.5rem;
+  cursor: pointer;
+  line-height: 1;
 }
 </style>

@@ -67,6 +67,7 @@
           <li><router-link to="/admin/coupons"><span class="nav-icon">🎟️</span> Coupons</router-link></li>
           <li><router-link to="/admin/referrals"><span class="nav-icon">🔗</span> Referrals</router-link></li>
           <li><router-link to="/admin/tickets"><span class="nav-icon">🎫</span> Support Tickets</router-link></li>
+          <li><router-link to="/admin/deletion-requests"><span class="nav-icon">🗑️</span> Account Deletions</router-link></li>
           <li><router-link to="/admin/blog"><span class="nav-icon">📝</span> Blog</router-link></li>
           <li><router-link to="/admin/reports"><span class="nav-icon">📈</span> Reports</router-link></li>
         </template>
@@ -105,6 +106,7 @@
           <li><router-link to="/super-admin/referrals"><span class="nav-icon">🔗</span> Refferal Program</router-link></li>
           <li><router-link to="/super-admin/settings"><span class="nav-icon">⚙️</span> Setting</router-link></li>
           <li><router-link to="/super-admin/tickets"><span class="nav-icon">🎫</span> Supports</router-link></li>
+          <li><router-link to="/super-admin/deletion-requests"><span class="nav-icon">🗑️</span> Account Deletions</router-link></li>
           <li><router-link to="/super-admin/partner-valuable-feedback"><span class="nav-icon">🎥</span> Partner Valuable Feedback</router-link></li>
         </template>
       </ul>
@@ -202,14 +204,14 @@ export default {
         'admin-users': 'Users', 'admin-orders': 'Booking Management', 'admin-slots': 'Slots',
         'admin-coupons': 'Coupons', 'admin-reports': 'Reports',
         'admin-packages': 'Subscription Packages', 'admin-referrals': 'Referral Network', 'admin-blog': 'Blog',
-        'admin-tickets': 'Support Tickets', 'admin-partners': 'Partner Applications', 'admin-customers': 'Customer Management',
+        'admin-tickets': 'Support Tickets', 'admin-deletion-requests': 'Account Deletion Requests', 'admin-partners': 'Partner Applications', 'admin-customers': 'Customer Management',
         'admin-profile': 'My Profile',
         'superadmin-dashboard': 'Super Admin Dashboard', 'superadmin-admins': 'Admin Management',
         'superadmin-washers': 'Washer Management', 'superadmin-customers': 'Customer Management',
         'superadmin-orders': 'Booking Management', 'superadmin-settings': 'Platform Settings', 'superadmin-service-partners': 'Service Partners Management',
         'superadmin-marketing': 'Marketing', 'superadmin-withdrawals': 'Payouts & Withdrawals',
         'superadmin-happy-customers': 'Happy Customers', 'superadmin-partner-feedback': 'Partner Valuable Feedback',
-        'superadmin-profile': 'My Profile',
+        'superadmin-deletion-requests': 'Account Deletion Requests', 'superadmin-profile': 'My Profile',
       };
       return map[n] || n.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
     },
