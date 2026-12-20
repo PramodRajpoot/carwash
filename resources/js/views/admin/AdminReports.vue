@@ -3,25 +3,33 @@
     <div class="flex justify-between items-center" style="margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
       <div>
         <h3>Platform Financial Performance</h3>
-        <p class="text-muted" style="font-size: 0.85rem;">Global gross volume, order numbers, and franchisee center royalty collections analysis.</p>
+        <p class="text-muted" style="font-size: 0.85rem;">Global gross volume, online/offline received amounts, order numbers, and franchisee center royalty collections analysis.</p>
       </div>
 
       <!-- Filters Form -->
       <div class="flex gap-2 items-end" style="flex-wrap: wrap;">
         <div class="form-group" style="margin-bottom:0; width: 180px;">
           <label style="margin-bottom:0.25rem;">Franchisee Center</label>
-          <select v-model="filter.franchisee_id" class="form-select" @change="loadReport">
+          <select v-model="filter.franchisee_id" class="form-select" @change="onFilterChange">
             <option value="">-- All Centers --</option>
             <option v-for="c in centers" :key="c.id" :value="c.id">{{ c.center_name }}</option>
           </select>
         </div>
+        <div class="form-group" style="margin-bottom:0; width: 170px;">
+          <label style="margin-bottom:0.25rem;">Payment Mode</label>
+          <select v-model="filter.payment_mode" class="form-select" @change="onFilterChange">
+            <option value="">-- All Payments --</option>
+            <option value="online">Online Received</option>
+            <option value="offline">Offline Received</option>
+          </select>
+        </div>
         <div class="form-group" style="margin-bottom:0; width: 140px;">
           <label style="margin-bottom:0.25rem;">Start Date</label>
-          <input v-model="filter.start_date" type="date" class="form-input" @change="loadReport" />
+          <input v-model="filter.start_date" type="date" class="form-input" @change="onFilterChange" />
         </div>
         <div class="form-group" style="margin-bottom:0; width: 140px;">
           <label style="margin-bottom:0.25rem;">End Date</label>
-          <input v-model="filter.end_date" type="date" class="form-input" @change="loadReport" />
+          <input v-model="filter.end_date" type="date" class="form-input" @change="onFilterChange" />
         </div>
       </div>
     </div>
@@ -32,11 +40,11 @@
 
     <div v-else>
       <!-- Main Metrics -->
-      <div class="grid grid-3 gap-3" style="margin-bottom: 2rem;">
+      <div class="grid grid-3 gap-3" style="margin-bottom: 1.25rem;">
         <div class="stat-card">
           <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald);">📈</div>
-          <div class="stat-value">₹{{ report.total_revenue || 0 }}</div>
-          <div class="stat-label">Platform Gross Revenue</div>
+          <div class="stat-value">₹{{ formatMoney(report.total_revenue) }}</div>
+          <div class="stat-label">{{ revenueLabel }}</div>
         </div>
         <div class="stat-card">
           <div class="stat-icon" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan);">📋</div>
@@ -52,6 +60,20 @@
         </div>
       </div>
 
+      <!-- Online vs Offline Received Summary -->
+      <div class="grid grid-2 gap-3" style="margin-bottom: 2rem;">
+        <div v-if="filter.payment_mode !== 'offline'" class="stat-card" style="border-top: 3px solid var(--accent-cyan);">
+          <div class="stat-icon" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan);">💳</div>
+          <div class="stat-value" style="color: var(--accent-cyan);">₹{{ formatMoney(report.online_received) }}</div>
+          <div class="stat-label">Online Amount Received</div>
+        </div>
+        <div v-if="filter.payment_mode !== 'online'" class="stat-card" style="border-top: 3px solid var(--accent-amber);">
+          <div class="stat-icon" style="background: rgba(245, 158, 11, 0.15); color: var(--accent-amber);">💵</div>
+          <div class="stat-value" style="color: var(--accent-amber);">₹{{ formatMoney(report.offline_received) }}</div>
+          <div class="stat-label">Offline Amount Received</div>
+        </div>
+      </div>
+
       <!-- Center breakdowns table -->
       <div class="glass-card">
         <h4 style="margin-bottom: 1rem;">Franchisee Performance Sheets</h4>
@@ -62,19 +84,23 @@
                 <th>Center Hub</th>
                 <th>Location City</th>
                 <th>Washes Handled</th>
+                <th>Online Received</th>
+                <th>Offline Received</th>
                 <th>Gross Turnover</th>
                 <th>Royalty Amount</th>
                 <th>Accrued Royalties</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="fb in paginatedBreakdown" :key="fb.franchisee_id">
+              <tr v-for="fb in paginatedBreakdown" :key="fb.franchisee_id ?? 'system'">
                 <td style="font-weight: 600; color: var(--text-primary);">
                   {{ fb.franchisee?.center_name || 'System Hub' }}
                 </td>
                 <td>{{ fb.franchisee?.city || '-' }}</td>
                 <td>{{ fb.count }} washes completed</td>
-                <td style="font-weight:600; color: var(--text-primary);">₹{{ fb.revenue }}</td>
+                <td style="font-weight: 600; color: var(--accent-cyan);">₹{{ formatMoney(fb.online_received) }}</td>
+                <td style="font-weight: 600; color: var(--accent-amber);">₹{{ formatMoney(fb.offline_received) }}</td>
+                <td style="font-weight:600; color: var(--text-primary);">₹{{ formatMoney(fb.revenue) }}</td>
                 <td>₹{{ (fb.franchisee?.royalty_percentage || 0).toLocaleString() }}</td>
                 <td style="font-weight: 700; color: var(--accent-emerald);">₹{{ Math.round(fb.royalty) }}</td>
               </tr>
@@ -120,6 +146,7 @@ export default {
       loading: true,
       filter: {
         franchisee_id: '',
+        payment_mode: '',
         start_date: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().substr(0, 10),
         end_date: new Date().toISOString().substr(0, 10)
       },
@@ -128,6 +155,11 @@ export default {
     };
   },
   computed: {
+    revenueLabel() {
+      if (this.filter.payment_mode === 'online') return 'Online Revenue Received';
+      if (this.filter.payment_mode === 'offline') return 'Offline Revenue Received';
+      return 'Platform Gross Revenue';
+    },
     paginatedBreakdown() {
       if (!this.report.franchisee_breakdown) return [];
       const start = (this.currentPage - 1) * this.itemsPerPage;
@@ -139,6 +171,14 @@ export default {
     }
   },
   methods: {
+    formatMoney(value) {
+      const num = Number(value || 0);
+      return num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    },
+    onFilterChange() {
+      this.currentPage = 1;
+      this.loadReport();
+    },
     async loadReport() {
       this.loading = true;
       try {
