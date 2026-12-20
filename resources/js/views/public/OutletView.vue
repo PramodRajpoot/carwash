@@ -717,7 +717,7 @@ export default {
     this.applyRouteQuery();
 
     const [bannerRes, feedbackRes, pkRes, catRes, stRes] = await Promise.allSettled([
-      axios.get('/api/banners'),
+      axios.get('/api/banners', { params: { page: 'outlet' } }),
       axios.get('/api/partner-valuable-feedback'),
       axios.get('/api/packages'),
       axios.get('/api/categories'),

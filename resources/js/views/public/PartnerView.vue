@@ -540,7 +540,7 @@ export default {
   },
   mounted() {
     // Fetch banners from the server
-    axios.get('/api/banners').then((response) => {
+    axios.get('/api/banners', { params: { page: 'become_partner' } }).then((response) => {
       this.banners = response.data;
     });
     // Fetch partner feedback from the server

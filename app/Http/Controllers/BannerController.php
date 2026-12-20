@@ -2,17 +2,74 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Banner;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 
 class BannerController extends Controller
 {
-    // Public endpoint
-    public function index()
+    /**
+     * Normalize incoming page query parameter to a canonical page key.
+     */
+    protected function normalizePageKey(?string $page): ?string
     {
-        return response()->json(Banner::where('is_active', true)->orderBy('order')->get());
+        if ($page === null) {
+            return null;
+        }
+
+        $key = strtolower(trim($page));
+        if (in_array($key, ['become-partner', 'partner'], true)) {
+            $key = 'become_partner';
+        }
+
+        return in_array($key, Banner::AVAILABLE_PAGES, true) ? $key : null;
+    }
+
+    /**
+     * Sanitize a pages array or JSON string to valid unique page keys.
+     */
+    protected function sanitizePages($rawPages): array
+    {
+        if (is_string($rawPages)) {
+            $decoded = json_decode($rawPages, true);
+            $rawPages = is_array($decoded) ? $decoded : [];
+        }
+
+        if (!is_array($rawPages)) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($rawPages as $entry) {
+            if (!is_string($entry)) {
+                continue;
+            }
+            $key = $this->normalizePageKey($entry);
+            if ($key !== null && !in_array($key, $normalized, true)) {
+                $normalized[] = $key;
+            }
+        }
+
+        return $normalized;
+    }
+
+    // Public endpoint
+    public function index(Request $request)
+    {
+        $banners = Banner::where('is_active', true)->orderBy('order')->get();
+
+        if ($request->filled('page')) {
+            $page = $this->normalizePageKey($request->query('page'));
+            if ($page === null) {
+                return response()->json([]);
+            }
+
+            $banners = $banners
+                ->filter(fn (Banner $banner) => $banner->isVisibleOnPage($page))
+                ->values();
+        }
+
+        return response()->json($banners);
     }
 
     // SuperAdmin endpoint
@@ -24,13 +81,20 @@ class BannerController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'image' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+            'image'   => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+            'pages'   => 'nullable',
         ]);
+
+        if ($request->has('pages') || $request->boolean('pages_provided')) {
+            $pages = $this->sanitizePages($request->input('pages', []));
+        } else {
+            $pages = Banner::AVAILABLE_PAGES;
+        }
 
         $file = $request->file('image');
         $filename = time() . '_banner.' . $file->getClientOriginalExtension();
         $destinationPath = public_path('images/banners');
-        
+
         if (!File::exists($destinationPath)) {
             File::makeDirectory($destinationPath, 0775, true, true);
         }
@@ -40,7 +104,7 @@ class BannerController extends Controller
 
         if (!is_writable($destinationPath)) {
             return response()->json([
-                'status' => 'error',
+                'status'  => 'error',
                 'message' => 'Server permission error: The directory "public/images/banners" is not writable by the web server process.'
             ], 500);
         }
@@ -49,8 +113,9 @@ class BannerController extends Controller
 
         $banner = Banner::create([
             'image_path' => '/images/banners/' . $filename,
-            'order' => Banner::max('order') + 1,
-            'is_active' => true,
+            'order'      => (Banner::max('order') ?? 0) + 1,
+            'is_active'  => true,
+            'pages'      => $pages,
         ]);
 
         return response()->json(['status' => 'success', 'banner' => $banner]);
@@ -60,12 +125,19 @@ class BannerController extends Controller
     {
         $banner = Banner::findOrFail($id);
         $request->validate([
-            'order' => 'integer',
-            'is_active' => 'boolean'
+            'order'     => 'sometimes|integer',
+            'is_active' => 'sometimes|boolean',
+            'pages'     => 'sometimes|array',
+            'pages.*'   => 'string|in:home,outlet,become_partner',
         ]);
 
-        $banner->update($request->only('order', 'is_active'));
-        return response()->json(['status' => 'success', 'banner' => $banner]);
+        $data = $request->only('order', 'is_active');
+        if ($request->has('pages')) {
+            $data['pages'] = $this->sanitizePages($request->input('pages', []));
+        }
+
+        $banner->update($data);
+        return response()->json(['status' => 'success', 'banner' => $banner->fresh()]);
     }
 
     public function destroy($id)
