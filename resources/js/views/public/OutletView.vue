@@ -408,10 +408,11 @@
     <!-- Partners' Valuable Feedback -->
     <section v-if="partnerFeedback.length" class="section" style="background:var(--bg-primary);padding:4rem 0">
       <div class="container">
-        <div class="section-header-flex">
-          <div class="section-title" style="margin-bottom:0;text-align:left">
-            <span style="display:block;margin-bottom:.5rem;color:var(--accent-cyan);font-size:.8rem;font-weight:700;text-transform:uppercase">Partner Testimonials</span>
-            <h2 style="font-size:2.5rem;font-weight:800">Our Partners' Valuable Feedback</h2>
+        <div class="section-header-centered">
+          <div class="section-title text-center" style="margin-bottom:0;">
+            <span style="display:block;margin-bottom:0.5rem;text-align:center;color:var(--accent-cyan);font-size:0.8rem;font-weight:700;letter-spacing:1px;text-transform:uppercase">PARTNER TESTIMONIALS</span>
+            <h2 style="font-size:2.5rem;font-weight:800;color:var(--text-primary);">Our Partners' <span class="text-gradient">Valuable Feedback</span></h2>
+            <p class="text-muted" style="margin-top:0.5rem;">Hear directly from our franchise partners.</p>
           </div>
           <div class="slider-nav-btns" v-if="partnerFeedback.length > 1">
             <button class="slider-arrow-btn" @click="scrollSlider(-1)" aria-label="Previous Partner Feedback">
@@ -899,13 +900,24 @@ export default {
 </script>
 
 <style scoped>
-.section-header-flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-  gap: 1rem;
+.section-header-centered {
+  position: relative;
+  margin-bottom: 2.5rem;
+  text-align: center;
+}
+
+.section-header-centered .slider-nav-btns {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+@media (max-width: 768px) {
+  .section-header-centered .slider-nav-btns {
+    position: static;
+    justify-content: center;
+    margin-top: 1.25rem;
+  }
 }
 
 .slider-nav-btns {
