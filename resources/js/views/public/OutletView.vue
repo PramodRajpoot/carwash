@@ -3,8 +3,53 @@
     <!-- Outlet Page Hero Slider -->
     <ResponsiveBannerSlider :banners="banners" :active-index="currentBannerIndex" label="Cleanatdoorstep outlet banners" @select="currentBannerIndex = $event" />
 
+    <!-- Happy Customers -->
+    <section class="section" style="background:var(--bg-secondary)" v-if="happyCustomers && happyCustomers.length > 0">
+      <div class="container">
+        <div class="section-title">
+          <h2>Our <span class="text-gradient">Happy Customers</span></h2>
+          <p>Hear Directly from Our Happy Customers</p>
+        </div>
+
+        <div class="cards-slider-container">
+          <div ref="customerSlider" class="cards-slider-track" @scroll="onCustomerSliderScroll">
+            <div
+              v-for="(feedback, i) in happyCustomers"
+              :key="feedback.id || i"
+              class="card feedback-card happy-customer-card slider-card"
+              @click="openVideoLightbox(feedback, 'customer')"
+            >
+              <div class="feedback-thumb">
+                <img v-if="feedback.thumbnail_path" :src="formatMediaUrl(feedback.thumbnail_path)" class="feedback-thumb-img" loading="lazy" />
+                <div v-else class="feedback-thumb-placeholder"></div>
+                <div class="play-btn-overlay" v-if="feedback.video_path">
+                  <div class="play-btn-circle">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="white"><polygon points="5,3 19,12 5,21"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div style="padding:1.5rem">
+                <h4 style="font-size:1.1rem;margin-bottom:0.25rem">{{ feedback.city ? feedback.city + ' Customer' : 'Happy Customer' }}</h4>
+                <p class="text-muted" style="font-size:0.85rem">"{{ feedback.quote }}"</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slider-dots" v-if="happyCustomers.length > 1">
+          <span
+            v-for="(_, dotIdx) in happyCustomers"
+            :key="dotIdx"
+            class="slider-dot"
+            :class="{ active: customerActiveDot === dotIdx }"
+            @click="scrollToCustomerCard(dotIdx)"
+          ></span>
+        </div>
+      </div>
+    </section>
+
     <!-- Why Cleanatdoorstep Outlet Section -->
-    <section class="section" style="background: var(--bg-secondary); padding: 4rem 0;">
+    <section class="section" style="background: var(--bg-primary); padding: 4rem 0;">
       <div class="container">
         <div class="section-title text-center" style="margin-bottom: 3rem;">
           <span style="display: block; margin-bottom: 0.5rem; text-align: center; color: var(--accent-cyan); font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">CLEANATDOORSTEP OUTLET</span>
@@ -354,7 +399,7 @@
               :key="feedback.id"
               class="card feedback-card slider-card"
               style="padding:0;overflow:hidden;cursor:pointer"
-              @click="openVideoLightbox(feedback)"
+              @click="openVideoLightbox(feedback, 'partner')"
             >
               <div class="feedback-thumb">
                 <img v-if="feedback.thumbnail_path" :src="formatMediaUrl(feedback.thumbnail_path)" class="feedback-thumb-img" loading="lazy" />
@@ -384,57 +429,57 @@
           ></span>
         </div>
       </div>
+    </section>
 
-      <!-- Video Lightbox Modal -->
-      <transition name="lightbox">
-        <div v-if="lightboxOpen" class="video-lightbox-overlay" @click.self="closeLightbox">
-          <div class="lightbox-particle lightbox-particle-1"></div>
-          <div class="lightbox-particle lightbox-particle-2"></div>
-          <div class="lightbox-particle lightbox-particle-3"></div>
+    <!-- Video Lightbox Modal -->
+    <transition name="lightbox">
+      <div v-if="lightboxOpen" class="video-lightbox-overlay" @click.self="closeLightbox">
+        <div class="lightbox-particle lightbox-particle-1"></div>
+        <div class="lightbox-particle lightbox-particle-2"></div>
+        <div class="lightbox-particle lightbox-particle-3"></div>
 
-          <div class="video-lightbox-content">
-            <div class="lightbox-glow"></div>
+        <div class="video-lightbox-content">
+          <div class="lightbox-glow"></div>
 
-            <button class="lightbox-close-btn" @click="closeLightbox" aria-label="Close video">
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1" y1="1" x2="13" y2="13"/><line x1="13" y1="1" x2="1" y2="13"/></svg>
-            </button>
+          <button class="lightbox-close-btn" @click="closeLightbox" aria-label="Close video">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1" y1="1" x2="13" y2="13"/><line x1="13" y1="1" x2="1" y2="13"/></svg>
+          </button>
 
-            <div class="lightbox-video-wrapper">
-              <video
-                v-if="lightboxFeedback && lightboxFeedback.video_path"
-                :key="lightboxFeedback.id ? String(lightboxFeedback.id) + (lightboxFeedback.video_path || '') : lightboxFeedback.video_path"
-                ref="lightboxVideo"
-                :src="formatMediaUrl(lightboxFeedback.video_path)"
-                :poster="formatMediaUrl(lightboxFeedback.thumbnail_path)"
-                controls
-                autoplay
-                playsinline
-                preload="auto"
-                class="lightbox-video"
-              >
-                <source :src="formatMediaUrl(lightboxFeedback.video_path)" type="video/mp4">
-                Your browser does not support the video tag.
-              </video>
-              <div v-else class="lightbox-no-video">
-                <img v-if="lightboxFeedback && lightboxFeedback.thumbnail_path" :src="formatMediaUrl(lightboxFeedback.thumbnail_path)" style="width:100%;height:100%;object-fit:cover;" />
-                <p v-else class="text-muted" style="text-align:center;padding:3rem;">No video available</p>
-              </div>
+          <div class="lightbox-video-wrapper">
+            <video
+              v-if="lightboxFeedback && lightboxFeedback.video_path"
+              :key="lightboxFeedback.id ? String(lightboxFeedback.id) + (lightboxFeedback.video_path || '') : lightboxFeedback.video_path"
+              ref="lightboxVideo"
+              :src="formatMediaUrl(lightboxFeedback.video_path)"
+              :poster="formatMediaUrl(lightboxFeedback.thumbnail_path)"
+              controls
+              autoplay
+              playsinline
+              preload="auto"
+              class="lightbox-video"
+            >
+              <source :src="formatMediaUrl(lightboxFeedback.video_path)" type="video/mp4">
+              Your browser does not support the video tag.
+            </video>
+            <div v-else class="lightbox-no-video">
+              <img v-if="lightboxFeedback && lightboxFeedback.thumbnail_path" :src="formatMediaUrl(lightboxFeedback.thumbnail_path)" style="width:100%;height:100%;object-fit:cover;" />
+              <p v-else class="text-muted" style="text-align:center;padding:3rem;">No video available</p>
             </div>
+          </div>
 
-            <div v-if="lightboxFeedback" class="lightbox-info">
-              <div class="lightbox-info-inner">
-                <div v-if="lightboxFeedback.city" class="lightbox-partner-badge">
-                  <span class="lightbox-badge-icon">📍</span>
-                  <span>{{ lightboxFeedback.city }}</span>
-                </div>
-                <h4 class="lightbox-title">{{ lightboxFeedback.name || (lightboxFeedback.city ? lightboxFeedback.city + ' Partner' : 'Partner Feedback') }}</h4>
-                <p class="lightbox-quote">"{{ lightboxFeedback.quote }}"</p>
+          <div v-if="lightboxFeedback" class="lightbox-info">
+            <div class="lightbox-info-inner">
+              <div v-if="lightboxFeedback.city" class="lightbox-partner-badge">
+                <span class="lightbox-badge-icon">📍</span>
+                <span>{{ lightboxFeedback.city }}</span>
               </div>
+              <h4 class="lightbox-title">{{ lightboxFeedback.name || (lightboxFeedback.city ? lightboxFeedback.city + (lightboxSource === 'customer' ? ' Customer' : ' Partner') : (lightboxSource === 'customer' ? 'Customer Feedback' : 'Partner Feedback')) }}</h4>
+              <p class="lightbox-quote">"{{ lightboxFeedback.quote }}"</p>
             </div>
           </div>
         </div>
-      </transition>
-    </section>
+      </div>
+    </transition>
   </div>
 </template>
 
@@ -468,10 +513,14 @@ export default {
       activeSubFilter: 'all',
       currentPage: 1,
       perPage: 6,
+      happyCustomers: [],
+      customerActiveDot: 0,
+      customerSliderTimer: null,
       partnerFeedback: [],
       currentFeedbackIndex: 0,
       lightboxOpen: false,
       lightboxFeedback: null,
+      lightboxSource: 'partner',
       supportItems: [
         { title: 'Outlet Bay Layout & Design', description: 'Complete architectural guidance for wash & detailing bays.' },
         { title: 'Studio Machinery & Tools', description: 'Company-approved pressure washers, steam units & polishers.' },
@@ -679,7 +728,40 @@ export default {
       const cardWidth = card ? card.offsetWidth + 24 : 340;
       this.currentFeedbackIndex = Math.max(0, Math.min(this.partnerFeedback.length - 1, Math.round(container.scrollLeft / cardWidth)));
     },
-    openVideoLightbox(feedback) {
+    scrollToCustomerCard(index) {
+      const container = this.$refs.customerSlider;
+      if (!container) return;
+      const cards = container.querySelectorAll('.slider-card');
+      if (cards[index]) {
+        cards[index].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+      }
+    },
+    onCustomerSliderScroll() {
+      const container = this.$refs.customerSlider;
+      if (!container) return;
+      const card = container.querySelector('.slider-card');
+      const cardWidth = card ? card.offsetWidth + 24 : 340;
+      this.customerActiveDot = Math.max(0, Math.min(this.happyCustomers.length - 1, Math.round(container.scrollLeft / cardWidth)));
+    },
+    startCustomerSlider() {
+      if (this.customerSliderTimer) clearInterval(this.customerSliderTimer);
+      this.customerSliderTimer = setInterval(() => {
+        if (this.lightboxOpen) return;
+        if (!this.happyCustomers || this.happyCustomers.length <= 3) return;
+        const container = this.$refs.customerSlider;
+        if (!container) return;
+        const maxScroll = container.scrollWidth - container.clientWidth;
+        if (container.scrollLeft >= maxScroll - 15) {
+          container.scrollTo({ left: 0, behavior: 'smooth' });
+        } else {
+          const card = container.querySelector('.slider-card');
+          const cardWidth = card ? card.offsetWidth + 24 : 340;
+          container.scrollBy({ left: cardWidth, behavior: 'smooth' });
+        }
+      }, 5000);
+    },
+    openVideoLightbox(feedback, source = 'partner') {
+      this.lightboxSource = source;
       this.lightboxFeedback = feedback;
       this.lightboxOpen = true;
       document.body.style.overflow = 'hidden';
@@ -713,26 +795,33 @@ export default {
       }
       this.lightboxOpen = false;
       this.lightboxFeedback = null;
+      this.lightboxSource = 'partner';
       document.body.style.overflow = '';
     },
   },
   async mounted() {
     this.applyRouteQuery();
+    this.startCustomerSlider();
 
-    const [bannerRes, feedbackRes, pkRes, catRes, stRes] = await Promise.allSettled([
+    const [bannerRes, happyRes, feedbackRes, pkRes, catRes, stRes] = await Promise.allSettled([
       axios.get('/api/banners', { params: { page: 'outlet' } }),
+      axios.get('/api/partner-feedback'),
       axios.get('/api/partner-valuable-feedback'),
       axios.get('/api/packages'),
       axios.get('/api/categories'),
       axios.get('/api/service-types'),
     ]);
     if (bannerRes.status === 'fulfilled') this.banners = bannerRes.value.data || [];
+    if (happyRes.status === 'fulfilled') this.happyCustomers = happyRes.value.data || [];
     if (feedbackRes.status === 'fulfilled') this.partnerFeedback = feedbackRes.value.data || [];
     if (pkRes.status === 'fulfilled') this.packages = pkRes.value.data || [];
     if (catRes.status === 'fulfilled') this.categories = catRes.value.data || [];
     if (stRes.status === 'fulfilled') this.serviceTypes = stRes.value.data || [];
 
     this.applyRouteQuery();
+  },
+  beforeUnmount() {
+    if (this.customerSliderTimer) clearInterval(this.customerSliderTimer);
   },
 };
 </script>
@@ -872,6 +961,20 @@ export default {
   font-size: 0.8rem;
   color: var(--text-secondary);
   line-height: 1.3;
+}
+
+.feedback-card {
+  cursor: pointer;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.feedback-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(6, 182, 212, 0.15);
+}
+
+.happy-customer-card .feedback-thumb {
+  height: 200px;
 }
 
 .feedback-thumb {
