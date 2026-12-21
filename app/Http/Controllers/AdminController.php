@@ -399,39 +399,132 @@ class AdminController extends Controller
 
     // ─── Reports ─────────────────────────────────────────────────
 
+    /**
+     * Split a booking's received payment into online and offline amounts.
+     */
+    protected function splitBookingReceivedAmounts(Booking $booking): array
+    {
+        if ($booking->payment_status === 'paid') {
+            $received = (float) ($booking->paid_amount > 0 ? $booking->paid_amount : $booking->total_price);
+        } elseif ($booking->payment_status === 'partially_paid') {
+            $received = max(0.0, (float) ($booking->paid_amount ?? 0));
+        } else {
+            $received = 0.0;
+        }
+
+        if ($received <= 0) {
+            return ['online' => 0.0, 'offline' => 0.0, 'received' => 0.0];
+        }
+
+        if (in_array($booking->payment_method, ['online', 'subscription'], true)) {
+            return [
+                'online'   => round($received, 2),
+                'offline'  => 0.0,
+                'received' => round($received, 2),
+            ];
+        }
+
+        $hasOnlineAdvance = ($booking->payment_type === 'partial') || !empty($booking->cashfree_payment_id);
+        if ($hasOnlineAdvance) {
+            $advance = (float) ($booking->advance_amount > 0 ? $booking->advance_amount : 99.0);
+            $online = min($received, $advance);
+            $offline = max(0.0, $received - $online);
+
+            return [
+                'online'   => round($online, 2),
+                'offline'  => round($offline, 2),
+                'received' => round($received, 2),
+            ];
+        }
+
+        return [
+            'online'   => 0.0,
+            'offline'  => round($received, 2),
+            'received' => round($received, 2),
+        ];
+    }
+
     public function getReports(Request $request)
     {
         $franchiseeId = $request->input('franchisee_id');
         $startDate    = $request->input('start_date');
         $endDate      = $request->input('end_date');
+        $paymentMode  = strtolower(trim((string) $request->input('payment_mode', '')));
+        if (!in_array($paymentMode, ['online', 'offline'], true)) {
+            $paymentMode = '';
+        }
 
-        $query = Booking::where('status', 'completed');
+        $query = Booking::with('franchisee')->where('status', 'completed');
         if ($franchiseeId) $query->where('franchisee_id', $franchiseeId);
         if ($startDate)    $query->whereDate('booking_date', '>=', $startDate);
         if ($endDate)      $query->whereDate('booking_date', '<=', $endDate);
 
-        $totalRevenue  = $query->sum('total_price');
-        $totalBookings = $query->count();
+        $bookings = $query->get();
 
-        $fQuery = Booking::where('status', 'completed')
-            ->select('franchisee_id', DB::raw('sum(total_price) as revenue'), DB::raw('count(*) as count'));
-        if ($startDate) $fQuery->whereDate('booking_date', '>=', $startDate);
-        if ($endDate)   $fQuery->whereDate('booking_date', '<=', $endDate);
+        $totalRevenue    = 0.0;
+        $onlineReceived  = 0.0;
+        $offlineReceived = 0.0;
+        $totalBookings   = 0;
+        $grouped         = [];
 
-        $franchiseeStats = $fQuery->groupBy('franchisee_id')
-            ->with('franchisee')
-            ->get()
-            ->map(function($stat) {
-                $rate = $stat->franchisee ? $stat->franchisee->royalty_percentage : 0;
-                $stat->royalty = $stat->count * $rate;
-                return $stat;
-            });
+        foreach ($bookings as $booking) {
+            $split = $this->splitBookingReceivedAmounts($booking);
+
+            if ($paymentMode === 'online' && $split['online'] <= 0) {
+                continue;
+            }
+            if ($paymentMode === 'offline' && $split['offline'] <= 0) {
+                continue;
+            }
+
+            $bookingRevenue = $paymentMode === 'online'
+                ? $split['online']
+                : ($paymentMode === 'offline' ? $split['offline'] : (float) $booking->total_price);
+
+            $onlineForRow  = $paymentMode === 'offline' ? 0.0 : $split['online'];
+            $offlineForRow = $paymentMode === 'online' ? 0.0 : $split['offline'];
+
+            $totalRevenue    += $bookingRevenue;
+            $onlineReceived  += $onlineForRow;
+            $offlineReceived += $offlineForRow;
+            $totalBookings++;
+
+            $fidKey = $booking->franchisee_id ?? 'system';
+            if (!isset($grouped[$fidKey])) {
+                $grouped[$fidKey] = [
+                    'franchisee_id'    => $booking->franchisee_id,
+                    'franchisee'       => $booking->franchisee,
+                    'count'            => 0,
+                    'revenue'          => 0.0,
+                    'online_received'  => 0.0,
+                    'offline_received' => 0.0,
+                    'royalty'          => 0.0,
+                ];
+            }
+
+            $grouped[$fidKey]['count']++;
+            $grouped[$fidKey]['revenue']          += $bookingRevenue;
+            $grouped[$fidKey]['online_received']  += $onlineForRow;
+            $grouped[$fidKey]['offline_received'] += $offlineForRow;
+        }
+
+        $franchiseeStats = collect(array_values($grouped))->map(function ($stat) {
+            $rate = $stat['franchisee'] ? (float) $stat['franchisee']->royalty_percentage : 0.0;
+            $stat['revenue']          = round($stat['revenue'], 2);
+            $stat['online_received']  = round($stat['online_received'], 2);
+            $stat['offline_received'] = round($stat['offline_received'], 2);
+            $stat['royalty']          = $stat['count'] * $rate;
+            return $stat;
+        });
 
         return response()->json([
-            'total_revenue'         => $totalRevenue,
-            'total_bookings'        => $totalBookings,
+            'total_revenue'          => round($totalRevenue, 2),
+            'online_received'        => round($onlineReceived, 2),
+            'offline_received'       => round($offlineReceived, 2),
+            'total_received'         => round($onlineReceived + $offlineReceived, 2),
+            'total_bookings'         => $totalBookings,
             'total_royalty_earnings' => $franchiseeStats->sum('royalty'),
-            'franchisee_breakdown'  => $franchiseeStats,
+            'franchisee_breakdown'   => $franchiseeStats,
         ]);
     }
 

@@ -731,7 +731,7 @@ export default {
     },
     async fetchBanners() {
       try {
-        const response = await fetch('/api/banners');
+        const response = await fetch('/api/banners?page=home');
         if (response.ok) {
           this.banners = await response.json();
         }
