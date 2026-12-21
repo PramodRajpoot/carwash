@@ -877,7 +877,7 @@ export default {
       axios.get('/api/banners', { params: { page: 'outlet' } }),
       axios.get('/api/partner-feedback'),
       axios.get('/api/gallery', { params: { page: 'outlet' } }),
-      axios.get('/api/partner-valuable-feedback'),
+      axios.get('/api/partner-valuable-feedback', { params: { page: 'outlet' } }),
       axios.get('/api/packages'),
       axios.get('/api/categories'),
       axios.get('/api/service-types'),

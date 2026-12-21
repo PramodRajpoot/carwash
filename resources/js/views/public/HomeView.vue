@@ -792,7 +792,7 @@ export default {
     },
     async fetchPartnerValuableFeedback() {
       try {
-        const response = await fetch('/api/partner-valuable-feedback');
+        const response = await fetch('/api/partner-valuable-feedback?page=home');
         if (response.ok) {
           this.partnerValuableFeedback = await response.json();
         }

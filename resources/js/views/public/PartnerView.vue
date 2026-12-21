@@ -545,7 +545,7 @@ export default {
       this.banners = response.data;
     });
     // Fetch partner feedback from the server
-    axios.get('/api/partner-valuable-feedback').then((response) => {
+    axios.get('/api/partner-valuable-feedback', { params: { page: 'become_partner' } }).then((response) => {
       this.partnerFeedback = response.data;
     });
   },
