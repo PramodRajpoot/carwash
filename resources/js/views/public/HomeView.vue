@@ -751,7 +751,7 @@ export default {
     },
     async fetchPartnerFeedback() {
       try {
-        const response = await fetch('/api/partner-feedback');
+        const response = await fetch('/api/partner-feedback?page=home');
         if (response.ok) {
           this.partnerFeedback = await response.json();
         }

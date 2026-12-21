@@ -875,7 +875,7 @@ export default {
 
     const [bannerRes, happyRes, galleryRes, feedbackRes, pkRes, catRes, stRes] = await Promise.allSettled([
       axios.get('/api/banners', { params: { page: 'outlet' } }),
-      axios.get('/api/partner-feedback'),
+      axios.get('/api/partner-feedback', { params: { page: 'outlet' } }),
       axios.get('/api/gallery', { params: { page: 'outlet' } }),
       axios.get('/api/partner-valuable-feedback', { params: { page: 'outlet' } }),
       axios.get('/api/packages'),

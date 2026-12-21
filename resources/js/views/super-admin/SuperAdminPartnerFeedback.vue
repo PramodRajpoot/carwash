@@ -3,7 +3,7 @@
     <div class="dash-header-compact">
       <div>
         <h1>Happy Customers Management</h1>
-        <p class="text-muted">Manage the customer stories displayed in the “Our Happy Customers” homepage section.</p>
+        <p class="text-muted">Manage the customer stories and choose which pages each happy customer video appears on.</p>
       </div>
     </div>
 
@@ -25,6 +25,23 @@
             <input type="file" ref="videoInput" @change="handleVideoChange" accept="video/mp4,video/webm,video/ogg" class="form-input" />
           </div>
         </div>
+        <div style="margin-top: 1rem;">
+          <div class="text-muted text-sm" style="font-weight: 600; margin-bottom: 0.45rem;">Show on Pages:</div>
+          <div class="flex gap-2 items-center" style="flex-wrap: wrap;">
+            <label
+              v-for="pg in pageOptions"
+              :key="'new-' + pg.key"
+              class="customer-page-pill"
+              :class="{ 'is-checked': newFeedback.pages.includes(pg.key) }"
+            >
+              <input type="checkbox" :value="pg.key" v-model="newFeedback.pages" />
+              <span>{{ pg.label }}</span>
+            </label>
+          </div>
+          <p v-if="newFeedback.pages.length === 0" style="font-size: 0.75rem; color: var(--accent-amber); margin-top: 0.35rem; margin-bottom: 0;">
+            No pages selected — this entry will be hidden until you enable at least one page.
+          </p>
+        </div>
         <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
           <button type="submit" class="btn btn-primary" :disabled="adding">
             {{ adding ? 'Adding...' : '+ Add Customer' }}
@@ -45,6 +62,7 @@
               <th>Media</th>
               <th>City</th>
               <th>Customer Quote</th>
+              <th>Show on Pages</th>
               <th>Status</th>
               <th style="text-align:right;">Actions</th>
             </tr>
@@ -77,6 +95,40 @@
                     <input type="file" @change="handleEditVideo" accept="video/mp4,video/webm,video/ogg" class="form-input" />
                   </div>
                 </div>
+              </td>
+              <td>
+                <div class="flex gap-1" style="flex-wrap:wrap;min-width:150px;">
+                  <template v-if="editingId === feedback.id">
+                    <label
+                      v-for="pg in pageOptions"
+                      :key="'edit-' + feedback.id + '-' + pg.key"
+                      class="customer-page-pill"
+                      :class="{ 'is-checked': editForm.pages.includes(pg.key) }"
+                    >
+                      <input type="checkbox" :value="pg.key" v-model="editForm.pages" />
+                      <span>{{ pg.label }}</span>
+                    </label>
+                  </template>
+                  <template v-else>
+                    <label
+                      v-for="pg in pageOptions"
+                      :key="feedback.id + '-' + pg.key"
+                      class="customer-page-pill"
+                      :class="{ 'is-checked': Array.isArray(feedback.pages) && feedback.pages.includes(pg.key) }"
+                    >
+                      <input
+                        type="checkbox"
+                        :checked="Array.isArray(feedback.pages) && feedback.pages.includes(pg.key)"
+                        @change="toggleFeedbackPage(feedback, pg.key)"
+                      />
+                      <span>{{ pg.label }}</span>
+                    </label>
+                  </template>
+                </div>
+                <span v-if="savedFeedbackId === feedback.id" style="display:inline-block;margin-top:0.35rem;font-size:0.72rem;color:var(--accent-emerald);font-weight:600;">✓ Saved</span>
+                <p v-else-if="editingId !== feedback.id && (!feedback.pages || feedback.pages.length === 0)" style="font-size:0.72rem;color:var(--accent-amber);margin-top:0.35rem;margin-bottom:0;">
+                  Hidden on all pages
+                </p>
               </td>
               <td>
                 <div class="flex items-center gap-2">
@@ -112,6 +164,11 @@
 <script>
 import axios from 'axios';
 
+const PAGE_OPTIONS = [
+  { key: 'home', label: 'Home' },
+  { key: 'outlet', label: 'Outlet' },
+];
+
 export default {
   name: 'SuperAdminPartnerFeedback',
   data() {
@@ -121,26 +178,37 @@ export default {
       adding: false,
       saving: false,
       editingId: null,
+      pageOptions: PAGE_OPTIONS,
+      savedFeedbackId: null,
+      savedTimer: null,
       newFeedback: {
         city: '',
         quote: '',
         thumbnail: null,
-        video: null
+        video: null,
+        pages: PAGE_OPTIONS.map(p => p.key)
       },
       editForm: {
         city: '',
         quote: '',
         thumbnail: null,
-        video: null
+        video: null,
+        pages: []
       }
     };
   },
   methods: {
+    normalizeFeedback(item) {
+      return {
+        ...item,
+        pages: Array.isArray(item.pages) ? item.pages : PAGE_OPTIONS.map(p => p.key),
+      };
+    },
     async fetchFeedbacks() {
       this.loading = true;
       try {
         const { data } = await axios.get('/api/super-admin/partner-feedback');
-        this.feedbacks = data;
+        this.feedbacks = Array.isArray(data) ? data.map(f => this.normalizeFeedback(f)) : [];
       } catch (error) {
         console.error('Failed to fetch feedback:', error);
       } finally {
@@ -177,12 +245,14 @@ export default {
         formData.append('city', this.newFeedback.city);
         formData.append('quote', this.newFeedback.quote);
         formData.append('is_active', '1');
+        formData.append('pages_provided', '1');
+        this.newFeedback.pages.forEach(pageKey => formData.append('pages[]', pageKey));
         if (this.newFeedback.thumbnail) formData.append('thumbnail', this.newFeedback.thumbnail);
         if (this.newFeedback.video) formData.append('video', this.newFeedback.video);
 
         await axios.post('/api/super-admin/partner-feedback', formData);
 
-        this.newFeedback = { city: '', quote: '', thumbnail: null, video: null };
+        this.newFeedback = { city: '', quote: '', thumbnail: null, video: null, pages: PAGE_OPTIONS.map(p => p.key) };
         if (this.$refs.thumbnailInput) this.$refs.thumbnailInput.value = '';
         if (this.$refs.videoInput) this.$refs.videoInput.value = '';
         await this.fetchFeedbacks();
@@ -208,6 +278,35 @@ export default {
       }
     },
 
+    // ── Toggle Page Visibility ──
+    async toggleFeedbackPage(feedback, pageKey) {
+      const current = Array.isArray(feedback.pages) ? [...feedback.pages] : [];
+      const idx = current.indexOf(pageKey);
+      if (idx >= 0) {
+        current.splice(idx, 1);
+      } else {
+        current.push(pageKey);
+      }
+      feedback.pages = current;
+      try {
+        const { data } = await axios.put(`/api/super-admin/partner-feedback/${feedback.id}`, {
+          pages: current
+        });
+        if (data && Array.isArray(data.pages)) {
+          feedback.pages = data.pages;
+        }
+        this.savedFeedbackId = feedback.id;
+        if (this.savedTimer) clearTimeout(this.savedTimer);
+        this.savedTimer = setTimeout(() => {
+          this.savedFeedbackId = null;
+        }, 1800);
+      } catch (error) {
+        console.error('Failed to update page visibility:', error);
+        alert('Failed to update page visibility');
+        this.fetchFeedbacks();
+      }
+    },
+
     // ── Edit / Update ──
     startEdit(feedback) {
       this.editingId = feedback.id;
@@ -215,12 +314,13 @@ export default {
         city: feedback.city,
         quote: feedback.quote,
         thumbnail: null,
-        video: null
+        video: null,
+        pages: Array.isArray(feedback.pages) ? [...feedback.pages] : PAGE_OPTIONS.map(p => p.key)
       };
     },
     cancelEdit() {
       this.editingId = null;
-      this.editForm = { city: '', quote: '', thumbnail: null, video: null };
+      this.editForm = { city: '', quote: '', thumbnail: null, video: null, pages: [] };
     },
     handleEditThumbnail(e) {
       const file = e.target.files.length ? e.target.files[0] : null;
@@ -249,6 +349,8 @@ export default {
         formData.append('_method', 'PUT');
         formData.append('city', this.editForm.city);
         formData.append('quote', this.editForm.quote);
+        formData.append('pages_provided', '1');
+        this.editForm.pages.forEach(pageKey => formData.append('pages[]', pageKey));
         if (this.editForm.thumbnail) formData.append('thumbnail', this.editForm.thumbnail);
         if (this.editForm.video) formData.append('video', this.editForm.video);
 
@@ -279,6 +381,9 @@ export default {
   },
   mounted() {
     this.fetchFeedbacks();
+  },
+  beforeUnmount() {
+    if (this.savedTimer) clearTimeout(this.savedTimer);
   }
 };
 </script>
@@ -357,6 +462,31 @@ input:checked + .toggle-slider:before {
   margin-top: 0.5rem;
   display: flex;
   gap: 0.5rem;
+}
+.customer-page-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+.customer-page-pill input {
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
+}
+.customer-page-pill.is-checked {
+  border-color: var(--accent-cyan);
+  background: rgba(6, 182, 212, 0.12);
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 /* Responsive Styles */
