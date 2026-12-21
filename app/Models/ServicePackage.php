@@ -18,6 +18,7 @@ class ServicePackage extends Model
         'frequency_days',
         'max_bookings',
         'custom_badge',
+        'show_starting_at',
         'is_addon',
         'is_subscription',
         'image_path',
@@ -26,6 +27,7 @@ class ServicePackage extends Model
     protected $casts = [
         'is_addon' => 'boolean',
         'is_subscription' => 'boolean',
+        'show_starting_at' => 'boolean',
         'price' => 'float',
     ];
 
@@ -37,6 +39,11 @@ class ServicePackage extends Model
     public function setIsAddonAttribute($value)
     {
         $this->attributes['is_addon'] = filter_var($value, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+    }
+
+    public function setShowStartingAtAttribute($value)
+    {
+        $this->attributes['show_starting_at'] = filter_var($value, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
     }
 
     public function scopeOnlyMain($query)

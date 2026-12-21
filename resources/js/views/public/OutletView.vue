@@ -84,7 +84,10 @@
           >
             <div>
               <div class="flex justify-between items-center" style="margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.35rem;">
-                <span class="badge badge-cyan">🚗 {{ formatServiceType(pkg) }}</span>
+                <div class="flex items-center" style="flex-wrap: wrap; gap: 0.35rem;">
+                  <span v-if="pkg.show_starting_at" class="badge badge-cyan starting-at-badge">↗ STARTING AT</span>
+                  <span class="badge badge-cyan">🚗 {{ formatServiceType(pkg) }}</span>
+                </div>
                 <span class="badge badge-amber">🏪 Outlet</span>
               </div>
               <h4 style="margin-bottom: 0.4rem;">{{ pkg.name }}</h4>

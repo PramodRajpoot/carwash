@@ -90,23 +90,26 @@
             style="display: flex; flex-direction: column; justify-content: space-between; padding: 1.25rem;"
           >
             <div>
-              <div class="flex justify-between items-center" style="margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.35rem;">
-                <!-- Category/Vehicle Badge -->
-                <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
-                  🏠 {{ formatServiceType(pkg) }}
-                </span>
-                <span v-else class="badge badge-cyan">
-                  🚗 {{ formatServiceType(pkg) }}
-                </span>
+              <div class="flex justify-between items-start" style="margin-bottom: 0.5rem; gap: 0.35rem;">
+                <div class="flex items-center" style="flex-wrap: wrap; gap: 0.35rem;">
+                  <span v-if="pkg.show_starting_at" class="badge badge-cyan starting-at-badge">↗ STARTING AT</span>
+                  <!-- Category/Vehicle Badge -->
+                  <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
+                    🏠 {{ formatServiceType(pkg) }}
+                  </span>
+                  <span v-else class="badge badge-cyan">
+                    🚗 {{ formatServiceType(pkg) }}
+                  </span>
 
-                <span class="badge badge-violet">One-Time</span>
-                <span v-if="pkg.custom_badge" class="badge" style="background: var(--accent-rose); color: white;">{{ pkg.custom_badge }}</span>
+                  <span class="badge badge-violet">One-Time</span>
+                  <span v-if="pkg.custom_badge" class="badge" style="background: var(--accent-rose); color: white;">{{ pkg.custom_badge }}</span>
+                </div>
 
                 <!-- Wishlist Heart Button -->
                 <button
                   type="button"
                   @click.stop="toggleWishlist(pkg)"
-                  style="background: none; border: none; cursor: pointer; font-size: 1.2rem; margin-left: auto; padding: 2px 4px; transition: transform 0.2s;"
+                  style="background: none; border: none; cursor: pointer; font-size: 1.2rem; padding: 2px 4px; transition: transform 0.2s; flex-shrink: 0;"
                   :title="isWishlisted(pkg.id) ? 'Remove from wishlist' : 'Add to wishlist'"
                 >
                   {{ isWishlisted(pkg.id) ? '❤️' : '🤍' }}
@@ -226,23 +229,26 @@
             style="border: 1px solid rgba(139, 92, 246, 0.25); display: flex; flex-direction: column; justify-content: space-between; padding: 1.25rem;"
           >
             <div>
-              <div class="flex justify-between items-center" style="margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.35rem;">
-                <!-- Category/Vehicle Badge -->
-                <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
-                  🏠 {{ formatServiceType(pkg) }}
-                </span>
-                <span v-else class="badge badge-cyan">
-                  🚗 {{ formatServiceType(pkg) }}
-                </span>
+              <div class="flex justify-between items-start" style="margin-bottom: 0.5rem; gap: 0.35rem;">
+                <div class="flex items-center" style="flex-wrap: wrap; gap: 0.35rem;">
+                  <span v-if="pkg.show_starting_at" class="badge badge-cyan starting-at-badge">↗ STARTING AT</span>
+                  <!-- Category/Vehicle Badge -->
+                  <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
+                    🏠 {{ formatServiceType(pkg) }}
+                  </span>
+                  <span v-else class="badge badge-cyan">
+                    🚗 {{ formatServiceType(pkg) }}
+                  </span>
 
-                <span class="badge badge-emerald">Subscription Pass</span>
-                <span v-if="pkg.custom_badge" class="badge" style="background: var(--accent-rose); color: white;">{{ pkg.custom_badge }}</span>
+                  <span class="badge badge-emerald">Subscription Pass</span>
+                  <span v-if="pkg.custom_badge" class="badge" style="background: var(--accent-rose); color: white;">{{ pkg.custom_badge }}</span>
+                </div>
 
                 <!-- Wishlist Heart Button -->
                 <button
                   type="button"
                   @click.stop="toggleWishlist(pkg)"
-                  style="background: none; border: none; cursor: pointer; font-size: 1.2rem; margin-left: auto; padding: 2px 4px; transition: transform 0.2s;"
+                  style="background: none; border: none; cursor: pointer; font-size: 1.2rem; padding: 2px 4px; transition: transform 0.2s; flex-shrink: 0;"
                   :title="isWishlisted(pkg.id) ? 'Remove from wishlist' : 'Add to wishlist'"
                 >
                   {{ isWishlisted(pkg.id) ? '❤️' : '🤍' }}

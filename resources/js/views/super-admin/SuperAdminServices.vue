@@ -85,11 +85,25 @@
                 <div v-else class="service-img placeholder-img">No Img</div>
               </td>
               <td style="padding: 1rem;">
-                <div style="font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+                <div style="font-weight: 600; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                   <span>{{ service.name }}</span>
                   <span v-if="service.custom_badge" class="badge badge-emerald" style="font-size: 0.68rem; padding: 1px 6px;">
                     {{ service.custom_badge }}
                   </span>
+                </div>
+                <div v-if="!service.is_addon" style="margin-top: 0.35rem;">
+                  <button
+                    type="button"
+                    @click="toggleStartingAt(service)"
+                    :disabled="togglingStartingAtId === service.id"
+                    style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 2px 8px; border-radius: 9999px; font-size: 0.7rem; font-weight: 700; cursor: pointer; border: 1px solid; transition: all 0.2s;"
+                    :style="service.show_starting_at
+                      ? 'background: rgba(0, 180, 255, 0.14); color: var(--accent-cyan); border-color: rgba(0, 180, 255, 0.35);'
+                      : 'background: var(--surface-hover); color: var(--text-muted); border-color: var(--border-color);'"
+                    title="Click to enable or hide STARTING AT text on the service box"
+                  >
+                    {{ togglingStartingAtId === service.id ? 'Updating...' : (service.show_starting_at ? '✓ STARTING AT: ON' : 'STARTING AT: OFF') }}
+                  </button>
                 </div>
                 <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                   {{ service.description || '-' }}
@@ -379,6 +393,16 @@
             <small style="color: var(--text-muted); margin-top: 0.25rem; font-size: 0.8rem;">Highlight a special badge or offer on the card.</small>
           </div>
 
+          <div v-if="!serviceForm.is_addon" class="form-group" style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+            <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; margin: 0; font-weight: 600; font-size: 0.9rem;">
+              <input type="checkbox" v-model="serviceForm.show_starting_at" style="width: 17px; height: 17px; accent-color: var(--accent-cyan); cursor: pointer;" />
+              <span>Show "STARTING AT" text on service card</span>
+            </label>
+            <small style="color: var(--text-muted); display: block; margin-top: 0.3rem; font-size: 0.78rem;">
+              When enabled, displays a "STARTING AT" badge at the top of the service box.
+            </small>
+          </div>
+
           <div class="form-group">
             <label>Service Image</label>
             <div v-if="editingService && serviceForm.image_path" class="mb-2">
@@ -572,9 +596,11 @@ export default {
         frequency_days: 15,
         max_bookings: 10,
         custom_badge: '',
+        show_starting_at: false,
         image_path: ''
       },
       serviceImageFile: null,
+      togglingStartingAtId: null,
 
       showCategoryModal: false,
       editingCategory: null,
@@ -826,6 +852,7 @@ export default {
           frequency_days: service.frequency_days !== null && service.frequency_days !== undefined ? service.frequency_days : (service.is_addon ? 1 : 15),
           max_bookings: service.max_bookings !== null && service.max_bookings !== undefined ? service.max_bookings : 1,
           custom_badge: service.custom_badge || '',
+          show_starting_at: !!service.show_starting_at,
           image_path: service.image_path || '',
           is_addon: !!service.is_addon,
           is_subscription: !!service.is_subscription
@@ -846,6 +873,7 @@ export default {
           frequency_days: isAddon ? 1 : 15,
           max_bookings: 1,
           custom_badge: '',
+          show_starting_at: false,
           image_path: ''
         };
       }
@@ -870,6 +898,7 @@ export default {
         });
 
         formData.append('is_addon', this.serviceForm.is_addon ? '1' : '0');
+        formData.append('show_starting_at', !this.serviceForm.is_addon && this.serviceForm.show_starting_at ? '1' : '0');
         if (this.serviceForm.is_subscription !== undefined && this.serviceForm.is_subscription !== null) {
           formData.append('is_subscription', this.serviceForm.is_subscription ? '1' : '0');
         }
@@ -899,6 +928,24 @@ export default {
         alert(error.response?.data?.message || 'Failed to save service');
       } finally {
         this.isSubmitting = false;
+      }
+    },
+    async toggleStartingAt(service) {
+      if (!service || this.togglingStartingAtId === service.id) return;
+      this.togglingStartingAtId = service.id;
+      try {
+        const res = await axios.post(`/api/super-admin/services/${service.id}/toggle-starting-at`, {
+          show_starting_at: !service.show_starting_at
+        });
+        if (res.data && res.data.service) {
+          service.show_starting_at = !!res.data.service.show_starting_at;
+        } else {
+          service.show_starting_at = !service.show_starting_at;
+        }
+      } catch (error) {
+        alert(error.response?.data?.message || 'Failed to update STARTING AT visibility');
+      } finally {
+        this.togglingStartingAtId = null;
       }
     },
     async deleteService(id) {

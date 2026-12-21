@@ -685,6 +685,7 @@ class SuperAdminController extends Controller
             'max_bookings' => $isAddon ? 'nullable|integer' : 'required|integer|min:1',
             'category_id' => 'nullable|exists:service_categories,id',
             'custom_badge' => 'nullable|string|max:255',
+            'show_starting_at' => 'nullable',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'is_addon' => 'nullable',
             'is_subscription' => 'nullable',
@@ -693,15 +694,16 @@ class SuperAdminController extends Controller
         $request->validate($rules);
 
         $data = [
-            'name'           => $request->input('name'),
-            'description'    => $request->input('description'),
-            'vehicle_type'   => $request->input('vehicle_type', $isAddon ? 'all' : 'all'),
-            'price'          => $request->input('price'),
-            'frequency_days' => $request->input('frequency_days', $isAddon ? 1 : 30),
-            'max_bookings'   => $request->input('max_bookings', 1),
-            'category_id'    => $request->input('category_id'),
-            'custom_badge'   => $request->input('custom_badge'),
-            'is_addon'       => $isAddon,
+            'name'             => $request->input('name'),
+            'description'      => $request->input('description'),
+            'vehicle_type'     => $request->input('vehicle_type', $isAddon ? 'all' : 'all'),
+            'price'            => $request->input('price'),
+            'frequency_days'   => $request->input('frequency_days', $isAddon ? 1 : 30),
+            'max_bookings'     => $request->input('max_bookings', 1),
+            'category_id'      => $request->input('category_id'),
+            'custom_badge'     => $request->input('custom_badge'),
+            'show_starting_at' => !$isAddon && filter_var($request->input('show_starting_at', false), FILTER_VALIDATE_BOOLEAN),
+            'is_addon'         => $isAddon,
         ];
 
         if ($request->has('is_subscription')) {
@@ -733,6 +735,7 @@ class SuperAdminController extends Controller
             'max_bookings' => $isAddon ? 'nullable|integer' : 'required|integer|min:1',
             'category_id' => 'nullable|exists:service_categories,id',
             'custom_badge' => 'nullable|string|max:255',
+            'show_starting_at' => 'nullable',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'is_addon' => 'nullable',
             'is_subscription' => 'nullable',
@@ -755,6 +758,12 @@ class SuperAdminController extends Controller
             $data['is_addon'] = $isAddon;
         }
 
+        if ($isAddon) {
+            $data['show_starting_at'] = false;
+        } elseif ($request->has('show_starting_at')) {
+            $data['show_starting_at'] = filter_var($request->input('show_starting_at'), FILTER_VALIDATE_BOOLEAN);
+        }
+
         if ($request->has('is_subscription')) {
             $data['is_subscription'] = filter_var($request->input('is_subscription'), FILTER_VALIDATE_BOOLEAN);
         }
@@ -770,6 +779,30 @@ class SuperAdminController extends Controller
 
         $service->update($data);
         return response()->json(['status' => 'success', 'message' => 'Service updated successfully.', 'service' => $service->load('category')]);
+    }
+
+    public function toggleStartingAt(Request $request, $id)
+    {
+        $service = ServicePackage::findOrFail($id);
+
+        if ($service->is_addon) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'STARTING AT badge is not applicable to add-on services.',
+            ], 422);
+        }
+
+        $nextValue = $request->has('show_starting_at')
+            ? filter_var($request->input('show_starting_at'), FILTER_VALIDATE_BOOLEAN)
+            : !$service->show_starting_at;
+
+        $service->update(['show_starting_at' => $nextValue]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $nextValue ? 'STARTING AT text enabled.' : 'STARTING AT text hidden.',
+            'service' => $service->load(['category', 'addons']),
+        ]);
     }
 
     public function deleteService($id)
