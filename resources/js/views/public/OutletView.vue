@@ -216,6 +216,37 @@
       </div>
     </section>
 
+    <!-- Outlet Gallery Section -->
+    <section v-if="galleryImages.length > 0" id="outlet-gallery" class="section" style="background: var(--bg-secondary); padding: 4rem 0;">
+      <div class="container">
+        <div class="section-title text-center" style="margin-bottom: 2.5rem;">
+          <span style="display: block; margin-bottom: 0.5rem; text-align: center; color: var(--accent-cyan); font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">OUR GALLERY</span>
+          <h2 style="font-size:2.25rem;font-weight:800;color:var(--text-primary);">Outlet <span class="text-gradient">Gallery</span></h2>
+          <p class="text-muted" style="margin-top:0.5rem;">Explore our detailing studios, equipment, and finished rides.</p>
+        </div>
+
+        <div class="grid grid-3 gap-3">
+          <div
+            v-for="item in galleryImages"
+            :key="item.id"
+            class="card gallery-card"
+            @click="openGalleryLightbox(item)"
+          >
+            <div class="gallery-thumb">
+              <img :src="formatMediaUrl(item.image_path)" :alt="item.caption || 'Outlet Gallery'" class="gallery-thumb-img" loading="lazy" />
+            </div>
+            <div v-if="item.caption || item.location" class="gallery-meta">
+              <h4 v-if="item.caption" class="gallery-caption">{{ item.caption }}</h4>
+              <p v-if="item.location" class="gallery-location">
+                <span>📍</span>
+                <span>{{ item.location }}</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 6 Steps Section -->
     <section class="section" style="padding: 4rem 0;">
       <div class="container">
@@ -480,6 +511,31 @@
         </div>
       </div>
     </transition>
+
+    <!-- Gallery Image Lightbox Modal -->
+    <transition name="lightbox">
+      <div v-if="galleryLightboxOpen && galleryLightboxItem" class="video-lightbox-overlay" @click.self="closeGalleryLightbox">
+        <div class="video-lightbox-content gallery-lightbox-content">
+          <button class="lightbox-close-btn" @click="closeGalleryLightbox" aria-label="Close image">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1" y1="1" x2="13" y2="13"/><line x1="13" y1="1" x2="1" y2="13"/></svg>
+          </button>
+
+          <div class="gallery-lightbox-img-wrap">
+            <img :src="formatMediaUrl(galleryLightboxItem.image_path)" :alt="galleryLightboxItem.caption || 'Outlet Gallery'" class="gallery-lightbox-img" />
+          </div>
+
+          <div v-if="galleryLightboxItem.caption || galleryLightboxItem.location" class="lightbox-info">
+            <div class="lightbox-info-inner">
+              <div v-if="galleryLightboxItem.location" class="lightbox-partner-badge">
+                <span class="lightbox-badge-icon">📍</span>
+                <span>{{ galleryLightboxItem.location }}</span>
+              </div>
+              <h4 v-if="galleryLightboxItem.caption" class="lightbox-title">{{ galleryLightboxItem.caption }}</h4>
+            </div>
+          </div>
+        </div>
+      </div>
+    </transition>
   </div>
 </template>
 
@@ -516,6 +572,9 @@ export default {
       happyCustomers: [],
       customerActiveDot: 0,
       customerSliderTimer: null,
+      galleryImages: [],
+      galleryLightboxOpen: false,
+      galleryLightboxItem: null,
       partnerFeedback: [],
       currentFeedbackIndex: 0,
       lightboxOpen: false,
@@ -798,14 +857,25 @@ export default {
       this.lightboxSource = 'partner';
       document.body.style.overflow = '';
     },
+    openGalleryLightbox(item) {
+      this.galleryLightboxItem = item;
+      this.galleryLightboxOpen = true;
+      document.body.style.overflow = 'hidden';
+    },
+    closeGalleryLightbox() {
+      this.galleryLightboxOpen = false;
+      this.galleryLightboxItem = null;
+      document.body.style.overflow = '';
+    },
   },
   async mounted() {
     this.applyRouteQuery();
     this.startCustomerSlider();
 
-    const [bannerRes, happyRes, feedbackRes, pkRes, catRes, stRes] = await Promise.allSettled([
+    const [bannerRes, happyRes, galleryRes, feedbackRes, pkRes, catRes, stRes] = await Promise.allSettled([
       axios.get('/api/banners', { params: { page: 'outlet' } }),
       axios.get('/api/partner-feedback'),
+      axios.get('/api/gallery', { params: { page: 'outlet' } }),
       axios.get('/api/partner-valuable-feedback'),
       axios.get('/api/packages'),
       axios.get('/api/categories'),
@@ -813,6 +883,7 @@ export default {
     ]);
     if (bannerRes.status === 'fulfilled') this.banners = bannerRes.value.data || [];
     if (happyRes.status === 'fulfilled') this.happyCustomers = happyRes.value.data || [];
+    if (galleryRes.status === 'fulfilled') this.galleryImages = galleryRes.value.data || [];
     if (feedbackRes.status === 'fulfilled') this.partnerFeedback = feedbackRes.value.data || [];
     if (pkRes.status === 'fulfilled') this.packages = pkRes.value.data || [];
     if (catRes.status === 'fulfilled') this.categories = catRes.value.data || [];
@@ -822,6 +893,7 @@ export default {
   },
   beforeUnmount() {
     if (this.customerSliderTimer) clearInterval(this.customerSliderTimer);
+    document.body.style.overflow = '';
   },
 };
 </script>
@@ -975,6 +1047,72 @@ export default {
 
 .happy-customer-card .feedback-thumb {
   height: 200px;
+}
+
+.gallery-card {
+  padding: 0 !important;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.gallery-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(6, 182, 212, 0.15);
+}
+
+.gallery-thumb {
+  height: 230px;
+  background: var(--bg-card-hover);
+  overflow: hidden;
+}
+
+.gallery-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.gallery-card:hover .gallery-thumb-img {
+  transform: scale(1.05);
+}
+
+.gallery-meta {
+  padding: 1rem 1.25rem;
+}
+
+.gallery-caption {
+  margin: 0 0 0.25rem 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.gallery-location {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gallery-lightbox-img-wrap {
+  width: 100%;
+  max-height: 75vh;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gallery-lightbox-img {
+  max-width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
 }
 
 .feedback-thumb {

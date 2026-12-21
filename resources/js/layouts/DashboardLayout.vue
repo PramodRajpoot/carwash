@@ -100,6 +100,7 @@
             <li><router-link to="/super-admin/cms/terms"><span class="nav-icon">📜</span> Terms & Conditions</router-link></li>
             <li><router-link to="/super-admin/cms/contact"><span class="nav-icon">📞</span> Contact Page</router-link></li>
             <li><router-link to="/super-admin/banners"><span class="nav-icon">🖼️</span> Banners</router-link></li>
+            <li><router-link to="/super-admin/gallery"><span class="nav-icon">📸</span> Gallery</router-link></li>
           </template>
           <li style="border-top:1px solid var(--border-color);margin-top:0.5rem;padding-top:0.5rem;"></li>
           <li><router-link to="/super-admin/payment-gateway"><span class="nav-icon">💳</span> Payment Gateway</router-link></li>
@@ -211,6 +212,7 @@ export default {
         'superadmin-orders': 'Booking Management', 'superadmin-settings': 'Platform Settings', 'superadmin-service-partners': 'Service Partners Management',
         'superadmin-marketing': 'Marketing', 'superadmin-withdrawals': 'Payouts & Withdrawals',
         'superadmin-happy-customers': 'Happy Customers', 'superadmin-partner-feedback': 'Partner Valuable Feedback',
+        'superadmin-gallery': 'Gallery',
         'superadmin-deletion-requests': 'Account Deletion Requests', 'superadmin-profile': 'My Profile',
       };
       return map[n] || n.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');

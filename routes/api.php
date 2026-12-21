@@ -16,6 +16,7 @@ use App\Http\Controllers\BlogController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\SuperAdminSlotController;
 use App\Http\Controllers\BannerController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\ServicePartnerController;
 use App\Http\Controllers\TestimonialController;
 use App\Http\Controllers\PartnerFeedbackController;
@@ -72,6 +73,7 @@ Route::get('/packages', [BookingController::class, 'getPackages']);
 Route::get('/centers',  [BookingController::class, 'getCenters']);
 Route::get('/offers',   [BookingController::class, 'getOffers']);
 Route::get('/banners',  [BannerController::class, 'index']);
+Route::get('/gallery',  [GalleryController::class, 'index']);
 Route::get('/service-partners', [ServicePartnerController::class, 'index']);
 Route::get('/testimonials', [TestimonialController::class, 'index']);
 Route::get('/partner-feedback', [PartnerFeedbackController::class, 'index']);
@@ -345,6 +347,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/banners', [BannerController::class, 'store']);
         Route::put('/banners/{id}', [BannerController::class, 'update']);
         Route::delete('/banners/{id}', [BannerController::class, 'destroy']);
+
+        // Gallery Management
+        Route::get('/gallery', [GalleryController::class, 'adminIndex']);
+        Route::post('/gallery', [GalleryController::class, 'store']);
+        Route::put('/gallery/{id}', [GalleryController::class, 'update']);
+        Route::post('/gallery/{id}', [GalleryController::class, 'update']);
+        Route::delete('/gallery/{id}', [GalleryController::class, 'destroy']);
 
         // Service Partners Management
         Route::get('/service-partners', [ServicePartnerController::class, 'adminIndex']);

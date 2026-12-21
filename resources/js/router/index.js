@@ -75,6 +75,7 @@ import SuperAdminAdmins from '@/views/super-admin/SuperAdminAdmins.vue';
 import SuperAdminSettings from '@/views/super-admin/SuperAdminSettings.vue';
 import SuperAdminSlots from '@/views/super-admin/SuperAdminSlots.vue';
 import SuperAdminBanners from '@/views/super-admin/SuperAdminBanners.vue';
+import SuperAdminGallery from '@/views/super-admin/SuperAdminGallery.vue';
 import SuperAdminServicePartners from '@/views/super-admin/SuperAdminServicePartners.vue';
 import SuperAdminTestimonials from '@/views/super-admin/SuperAdminTestimonials.vue';
 import SuperAdminPartnerFeedback from '@/views/super-admin/SuperAdminPartnerFeedback.vue';
@@ -191,6 +192,7 @@ export const routes = [
             { path: 'settings', name: 'superadmin-settings', component: SuperAdminSettings },
             { path: 'master-slots', name: 'superadmin-slots', component: SuperAdminSlots },
             { path: 'banners', name: 'superadmin-banners', component: SuperAdminBanners },
+            { path: 'gallery', name: 'superadmin-gallery', component: SuperAdminGallery },
             { path: 'service-partners', name: 'superadmin-service-partners', component: SuperAdminServicePartners },
             { path: 'testimonials', name: 'superadmin-testimonials', component: SuperAdminTestimonials },
             { path: 'partner-feedback', name: 'superadmin-partner-feedback', component: SuperAdminPartnerFeedback },
