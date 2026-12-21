@@ -92,7 +92,6 @@
             <div>
               <div class="flex justify-between items-start" style="margin-bottom: 0.5rem; gap: 0.35rem;">
                 <div class="flex items-center" style="flex-wrap: wrap; gap: 0.35rem;">
-                  <span v-if="pkg.show_starting_at" class="badge badge-cyan starting-at-badge">↗ STARTING AT</span>
                   <!-- Category/Vehicle Badge -->
                   <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
                     🏠 {{ formatServiceType(pkg) }}
@@ -139,7 +138,8 @@
             <div style="margin-top: 0.35rem;">
               <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
                 <div>
-                  <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan);">₹{{ pkg.price }}</span>
+                  <div v-if="pkg.show_starting_at" class="starting-at-label">STARTING AT</div>
+                  <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan); line-height: 1.15;">₹{{ pkg.price }}</span>
                 </div>
                 <button type="button" @click="bookService(pkg)" class="btn btn-primary btn-sm" style="font-weight: 600;">
                   Book Now →
@@ -231,7 +231,6 @@
             <div>
               <div class="flex justify-between items-start" style="margin-bottom: 0.5rem; gap: 0.35rem;">
                 <div class="flex items-center" style="flex-wrap: wrap; gap: 0.35rem;">
-                  <span v-if="pkg.show_starting_at" class="badge badge-cyan starting-at-badge">↗ STARTING AT</span>
                   <!-- Category/Vehicle Badge -->
                   <span v-if="isHomeCleaning(pkg)" class="badge badge-emerald" style="display: inline-flex; align-items: center; gap: 3px;">
                     🏠 {{ formatServiceType(pkg) }}
@@ -278,7 +277,8 @@
             <div style="margin-top: 0.35rem;">
               <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
                 <div>
-                  <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan);">₹{{ pkg.price }}</span>
+                  <div v-if="pkg.show_starting_at" class="starting-at-label">STARTING AT</div>
+                  <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan); line-height: 1.15;">₹{{ pkg.price }}</span>
                   <span class="text-muted" style="font-size: 0.8rem;"> / mo</span>
                 </div>
                 <button type="button" @click="subscribePlan(pkg)" class="btn btn-primary btn-sm" style="font-weight: 600;">

@@ -84,10 +84,7 @@
           >
             <div>
               <div class="flex justify-between items-center" style="margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.35rem;">
-                <div class="flex items-center" style="flex-wrap: wrap; gap: 0.35rem;">
-                  <span v-if="pkg.show_starting_at" class="badge badge-cyan starting-at-badge">↗ STARTING AT</span>
-                  <span class="badge badge-cyan">🚗 {{ formatServiceType(pkg) }}</span>
-                </div>
+                <span class="badge badge-cyan">🚗 {{ formatServiceType(pkg) }}</span>
                 <span class="badge badge-amber">🏪 Outlet</span>
               </div>
               <h4 style="margin-bottom: 0.4rem;">{{ pkg.name }}</h4>
@@ -106,7 +103,10 @@
 
             <div style="margin-top: 0.5rem;">
               <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.65rem;">
-                <span style="font-size: 1.4rem; font-weight: 700; color: var(--accent-cyan);">₹{{ pkg.price }}</span>
+                <div>
+                  <div v-if="pkg.show_starting_at" class="starting-at-label">STARTING AT</div>
+                  <span style="font-size: 1.4rem; font-weight: 700; color: var(--accent-cyan); line-height: 1.15;">₹{{ pkg.price }}</span>
+                </div>
                 <button type="button" @click="showOutletCallModal(pkg)" class="btn btn-primary btn-sm" style="font-weight: 600;">
                   Book Outlet →
                 </button>

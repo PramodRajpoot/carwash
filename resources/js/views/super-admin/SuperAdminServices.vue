@@ -100,7 +100,7 @@
                     :style="service.show_starting_at
                       ? 'background: rgba(0, 180, 255, 0.14); color: var(--accent-cyan); border-color: rgba(0, 180, 255, 0.35);'
                       : 'background: var(--surface-hover); color: var(--text-muted); border-color: var(--border-color);'"
-                    title="Click to enable or hide STARTING AT text on the service box"
+                    title="Click to enable or hide STARTING AT text above the service price"
                   >
                     {{ togglingStartingAtId === service.id ? 'Updating...' : (service.show_starting_at ? '✓ STARTING AT: ON' : 'STARTING AT: OFF') }}
                   </button>
@@ -399,7 +399,7 @@
               <span>Show "STARTING AT" text on service card</span>
             </label>
             <small style="color: var(--text-muted); display: block; margin-top: 0.3rem; font-size: 0.78rem;">
-              When enabled, displays a "STARTING AT" badge at the top of the service box.
+              When enabled, displays "STARTING AT" text above the price on the service card.
             </small>
           </div>
 
