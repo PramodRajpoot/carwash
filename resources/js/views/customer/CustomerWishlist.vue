@@ -23,12 +23,15 @@
             </p>
           </div>
           <div>
-            <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.75rem;">
+            <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.75rem; gap: 0.5rem;">
               <div>
                 <div v-if="w.package?.show_starting_at" class="starting-at-label">STARTING AT</div>
-                <span style="font-size: 1.25rem; font-weight: 700; color: var(--accent-emerald); line-height: 1.15;">₹{{ w.package?.price }}</span>
+                <div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem;">
+                  <span style="font-size: 1.25rem; font-weight: 700; color: var(--accent-emerald); line-height: 1.15;">₹{{ w.package?.price }}</span>
+                  <span class="price-gst-label">/ +18% GST</span>
+                </div>
               </div>
-              <router-link to="/customer/bookings" class="btn btn-primary btn-sm">Book Service</router-link>
+              <router-link to="/customer/bookings" class="btn btn-primary btn-sm" style="flex-shrink: 0;">Book Service</router-link>
             </div>
           </div>
         </div>

@@ -491,6 +491,15 @@ input[type="date"]:disabled::-webkit-calendar-picker-indicator {
     line-height: 1.2;
     margin-bottom: 0.15rem;
 }
+.price-gst-label {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    line-height: 1.2;
+    white-space: nowrap;
+}
 
 /* --- Tables --- */
 .table-wrap {

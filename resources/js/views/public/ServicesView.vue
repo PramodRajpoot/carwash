@@ -136,12 +136,15 @@
             </div>
 
             <div style="margin-top: 0.35rem;">
-              <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
+              <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem; gap: 0.5rem;">
                 <div>
                   <div v-if="pkg.show_starting_at" class="starting-at-label">STARTING AT</div>
-                  <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan); line-height: 1.15;">₹{{ pkg.price }}</span>
+                  <div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem;">
+                    <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan); line-height: 1.15;">₹{{ pkg.price }}</span>
+                    <span class="price-gst-label">/ +18% GST</span>
+                  </div>
                 </div>
-                <button type="button" @click="bookService(pkg)" class="btn btn-primary btn-sm" style="font-weight: 600;">
+                <button type="button" @click="bookService(pkg)" class="btn btn-primary btn-sm" style="font-weight: 600; flex-shrink: 0;">
                   Book Now →
                 </button>
               </div>
@@ -275,13 +278,16 @@
             </div>
 
             <div style="margin-top: 0.35rem;">
-              <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
+              <div class="flex justify-between items-center" style="border-top: 1px solid var(--border-color); padding-top: 0.5rem; gap: 0.5rem;">
                 <div>
                   <div v-if="pkg.show_starting_at" class="starting-at-label">STARTING AT</div>
-                  <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan); line-height: 1.15;">₹{{ pkg.price }}</span>
-                  <span class="text-muted" style="font-size: 0.8rem;"> / mo</span>
+                  <div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem;">
+                    <span style="font-size: 1.45rem; font-weight: 700; color: var(--accent-cyan); line-height: 1.15;">₹{{ pkg.price }}</span>
+                    <span class="text-muted" style="font-size: 0.8rem;">/ mo</span>
+                    <span class="price-gst-label">+18% GST</span>
+                  </div>
                 </div>
-                <button type="button" @click="subscribePlan(pkg)" class="btn btn-primary btn-sm" style="font-weight: 600;">
+                <button type="button" @click="subscribePlan(pkg)" class="btn btn-primary btn-sm" style="font-weight: 600; flex-shrink: 0;">
                   Subscribe →
                 </button>
               </div>

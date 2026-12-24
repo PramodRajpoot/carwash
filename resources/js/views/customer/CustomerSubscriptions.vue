@@ -82,8 +82,11 @@
             </div>
             <div style="text-align: right;">
               <div v-if="p.show_starting_at" class="starting-at-label" style="text-align: right;">STARTING AT</div>
-              <span style="font-size: 1.5rem; font-weight: 800; color: var(--accent-emerald); line-height: 1.15;">₹{{ p.price }}</span>
-              <span class="text-muted" style="font-size: 0.75rem;">/mo</span>
+              <div style="display: inline-flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 0.25rem;">
+                <span style="font-size: 1.5rem; font-weight: 800; color: var(--accent-emerald); line-height: 1.15;">₹{{ p.price }}</span>
+                <span class="text-muted" style="font-size: 0.75rem;">/mo</span>
+                <span class="price-gst-label">+18% GST</span>
+              </div>
             </div>
           </div>
           <button class="btn btn-primary btn-sm w-full" :disabled="subscribingId === p.id" @click="subscribe(p.id)">
