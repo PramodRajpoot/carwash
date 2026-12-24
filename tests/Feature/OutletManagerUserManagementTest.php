@@ -122,4 +122,71 @@ class OutletManagerUserManagementTest extends TestCase
                 'outlet_status',
             ]);
     }
+
+    public function test_public_centers_and_outlet_centers_endpoints_separate_doorstep_and_outlet_locations(): void
+    {
+        $superAdmin = $this->createSuperAdmin();
+        $this->actingAs($superAdmin, 'sanctum');
+
+        $franchiseeUser = User::create([
+            'name'     => 'Franchise Owner ' . uniqid(),
+            'email'    => 'fran_pub_' . uniqid() . '@carwash.com',
+            'password' => Hash::make('password'),
+            'role'     => 'franchisee',
+            'status'   => 'active',
+        ]);
+        $doorstepCenter = Franchisee::create([
+            'user_id'            => $franchiseeUser->id,
+            'center_name'        => 'Doorstep Hub Delhi ' . uniqid(),
+            'address'            => 'Connaught Place',
+            'city'               => 'Delhi',
+            'royalty_percentage' => 10,
+            'status'             => 'active',
+        ]);
+
+        $activeOutletRes = $this->postJson('/api/admin/users', [
+            'role'              => 'outlet_manager',
+            'outlet_owner_name' => 'Owner Active',
+            'outlet_location'   => 'Andheri West Outlet',
+            'outlet_address'    => 'Link Road, Mumbai',
+            'phone'             => '9876543211',
+            'email'             => 'active_outlet_' . uniqid() . '@carwash.com',
+            'name'              => 'Active Manager',
+            'agreement_date'    => '2026-12-01',
+            'launch_date'       => '2026-12-20',
+            'outlet_status'     => 'active',
+            'password'          => 'secret123',
+        ]);
+        $activeOutletRes->assertCreated();
+        $activeOutletUserId = $activeOutletRes->json('user.id');
+        $activeOutletFranchiseeId = $activeOutletRes->json('user.franchisee_id');
+
+        $upcomingOutletRes = $this->postJson('/api/admin/users', [
+            'role'              => 'outlet_manager',
+            'outlet_owner_name' => 'Owner Upcoming',
+            'outlet_location'   => 'Upcoming Outlet Hidden',
+            'outlet_address'    => 'Some Road',
+            'phone'             => '9876543212',
+            'email'             => 'upcoming_outlet_' . uniqid() . '@carwash.com',
+            'name'              => 'Upcoming Manager',
+            'agreement_date'    => '2026-12-01',
+            'launch_date'       => '2026-12-30',
+            'outlet_status'     => 'upcoming',
+            'password'          => 'secret123',
+        ]);
+        $upcomingOutletRes->assertCreated();
+        $upcomingOutletUserId = $upcomingOutletRes->json('user.id');
+
+        $centersRes = $this->getJson('/api/centers');
+        $centersRes->assertOk();
+        $centerIds = collect($centersRes->json())->pluck('id')->all();
+        $this->assertContains($doorstepCenter->id, $centerIds);
+        $this->assertNotContains($activeOutletFranchiseeId, $centerIds);
+
+        $outletsRes = $this->getJson('/api/outlet-centers');
+        $outletsRes->assertOk();
+        $outletIds = collect($outletsRes->json())->pluck('id')->all();
+        $this->assertContains($activeOutletUserId, $outletIds);
+        $this->assertNotContains($upcomingOutletUserId, $outletIds);
+    }
 }

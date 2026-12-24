@@ -20,6 +20,23 @@
           <p class="text-muted" style="margin-bottom:1rem">Want to open a center in your city?</p>
           <router-link to="/become-partner" class="btn btn-primary">Become a Franchise Partner</router-link>
         </div>
+
+        <div style="margin-top:4rem">
+          <div class="section-title"><h2>Outlet <span class="text-gradient">Center</span></h2><p>Find a Cleanatdoorstep outlet center near you.</p></div>
+          <div v-if="loading" class="text-center text-muted" style="padding:3rem">Loading outlet centers...</div>
+          <div v-else>
+            <div class="grid grid-3 gap-3">
+              <div v-for="o in outletCenters" :key="o.id" class="glass-card">
+                <div style="font-size:2.5rem;margin-bottom:0.75rem">📍</div>
+                <h4>{{ o.outlet_location }}</h4>
+                <div class="flex items-center gap-1" style="margin-top:0.75rem" v-if="o.outlet_address">
+                  <span class="badge badge-cyan">{{ o.outlet_address }}</span>
+                </div>
+              </div>
+            </div>
+            <div v-if="outletCenters.length === 0" class="empty-state"><div class="empty-icon">🗺️</div><p>No active outlet centers found.</p></div>
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -28,9 +45,16 @@
 import axios from 'axios';
 export default {
   name: 'CentersView',
-  data() { return { centers: [], loading: true }; },
+  data() { return { centers: [], outletCenters: [], loading: true }; },
   async mounted() {
-    try { const { data } = await axios.get('/api/centers'); this.centers = data; } catch (e) { console.error(e); }
+    try {
+      const [centersRes, outletRes] = await Promise.all([
+        axios.get('/api/centers'),
+        axios.get('/api/outlet-centers'),
+      ]);
+      this.centers = centersRes.data;
+      this.outletCenters = outletRes.data;
+    } catch (e) { console.error(e); }
     this.loading = false;
   },
 };

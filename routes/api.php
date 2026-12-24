@@ -71,6 +71,7 @@ Route::get('/service-types', function(\Illuminate\Http\Request $request) {
 });
 Route::get('/packages', [BookingController::class, 'getPackages']);
 Route::get('/centers',  [BookingController::class, 'getCenters']);
+Route::get('/outlet-centers', [BookingController::class, 'getOutletCenters']);
 Route::get('/offers',   [BookingController::class, 'getOffers']);
 Route::get('/banners',  [BannerController::class, 'index']);
 Route::get('/gallery',  [GalleryController::class, 'index']);

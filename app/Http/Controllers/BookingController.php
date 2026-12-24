@@ -9,6 +9,7 @@ use App\Models\Slot;
 use App\Models\ServicePackage;
 use App\Models\ServiceCategory;
 use App\Models\Franchisee;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Subscription;
 use App\Models\Coupon;
@@ -69,8 +70,30 @@ class BookingController extends Controller
 
     public function getCenters(Request $request)
     {
-        $centers = Franchisee::where('status', 'active')->get();
+        $centers = Franchisee::where('status', 'active')
+            ->whereHas('user', function ($q) {
+                $q->where('role', 'franchisee');
+            })
+            ->get();
         return response()->json($centers);
+    }
+
+    public function getOutletCenters(Request $request)
+    {
+        $outlets = User::where('role', 'outlet_manager')
+            ->whereNotNull('outlet_location')
+            ->where('outlet_location', '!=', '')
+            ->where(function ($q) {
+                $q->where('outlet_status', 'active')
+                  ->orWhere(function ($sub) {
+                      $sub->whereNull('outlet_status')
+                          ->where('status', 'active');
+                  });
+            })
+            ->orderBy('created_at', 'desc')
+            ->get(['id', 'outlet_location', 'outlet_address', 'outlet_status', 'status']);
+
+        return response()->json($outlets);
     }
 
     public function getOffers(Request $request)
