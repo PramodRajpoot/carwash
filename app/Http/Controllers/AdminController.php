@@ -81,24 +81,45 @@ class AdminController extends Controller
         }
 
         $request->validate([
-            'name'          => 'required|string|max:255',
-            'email'         => 'required|string|email|max:255|unique:users',
-            'phone'         => 'nullable|string|max:20',
-            'password'      => 'required|string|min:6',
-            'role'          => 'required|string|in:super_admin,admin,franchisee,washer,outlet_manager,customer',
-            'status'        => 'required|string|in:active,suspended',
-            'royalty_percentage' => 'nullable|numeric|min:0',
-            'franchisee_id' => 'required_if:role,outlet_manager|nullable|exists:franchisees,id',
+            'name'                   => 'required|string|max:255',
+            'email'                  => 'required|string|email|max:255|unique:users',
+            'phone'                  => 'required_if:role,outlet_manager|nullable|string|max:20',
+            'alternate_phone'        => 'nullable|string|max:20',
+            'password'               => 'required|string|min:6',
+            'role'                   => 'required|string|in:super_admin,admin,franchisee,washer,outlet_manager,customer',
+            'status'                 => 'required_unless:role,outlet_manager|nullable|string|in:active,inactive,suspended',
+            'royalty_percentage'     => 'nullable|numeric|min:0',
+            'franchisee_id'          => 'nullable|exists:franchisees,id',
+            'outlet_owner_name'      => 'required_if:role,outlet_manager|nullable|string|max:255',
+            'outlet_location'        => 'required_if:role,outlet_manager|nullable|string|max:255',
+            'outlet_address'         => 'required_if:role,outlet_manager|nullable|string|max:1000',
+            'outlet_manager_contact' => 'nullable|string|max:20',
+            'agreement_date'         => 'required_if:role,outlet_manager|nullable|date',
+            'launch_date'            => 'required_if:role,outlet_manager|nullable|date',
+            'outlet_status'          => 'required_if:role,outlet_manager|nullable|string|in:upcoming,active,inactive,temporarily_closed',
         ]);
 
+        $isOutletManager = $request->role === 'outlet_manager';
+        $resolvedStatus = $isOutletManager
+            ? ($request->outlet_status === 'active' ? 'active' : 'inactive')
+            : $request->status;
+
         $user = User::create([
-            'name'          => $request->name,
-            'email'         => $request->email,
-            'phone'         => $request->phone,
-            'password'      => Hash::make($request->password),
-            'role'          => $request->role,
-            'franchisee_id' => $request->role === 'outlet_manager' ? $request->franchisee_id : null,
-            'status'        => $request->status,
+            'name'                   => $request->name,
+            'email'                  => $request->email,
+            'phone'                  => $request->phone,
+            'alternate_phone'        => $isOutletManager ? $request->alternate_phone : null,
+            'password'               => Hash::make($request->password),
+            'role'                   => $request->role,
+            'franchisee_id'          => $isOutletManager ? $request->franchisee_id : null,
+            'outlet_owner_name'      => $isOutletManager ? $request->outlet_owner_name : null,
+            'outlet_location'        => $isOutletManager ? $request->outlet_location : null,
+            'outlet_address'         => $isOutletManager ? $request->outlet_address : null,
+            'outlet_manager_contact' => $isOutletManager ? $request->outlet_manager_contact : null,
+            'agreement_date'         => $isOutletManager ? $request->agreement_date : null,
+            'launch_date'            => $isOutletManager ? $request->launch_date : null,
+            'outlet_status'          => $isOutletManager ? $request->outlet_status : null,
+            'status'                 => $resolvedStatus,
         ]);
 
         if ($request->role === 'franchisee') {
@@ -110,6 +131,16 @@ class AdminController extends Controller
                 'royalty_percentage' => $request->input('royalty_percentage', 100.0),
                 'status'             => 'active',
             ]);
+        } elseif ($isOutletManager && !$user->franchisee_id) {
+            $franchisee = Franchisee::create([
+                'user_id'            => $user->id,
+                'center_name'        => $request->outlet_location,
+                'address'            => $request->outlet_address,
+                'city'               => $request->outlet_location,
+                'royalty_percentage' => 0.0,
+                'status'             => $request->outlet_status === 'active' ? 'active' : 'inactive',
+            ]);
+            $user->update(['franchisee_id' => $franchisee->id]);
         } elseif ($request->role === 'washer') {
             $washer = Washer::create([
                 'user_id'       => $user->id,
@@ -135,22 +166,47 @@ class AdminController extends Controller
     {
         $user = User::findOrFail($id);
         $request->validate([
-            'name'          => 'required|string|max:255',
-            'email'         => 'required|string|email|max:255|unique:users,email,' . $user->id,
-            'phone'         => 'nullable|string|max:20',
-            'role'          => 'required|string|in:super_admin,admin,franchisee,washer,outlet_manager,customer',
-            'status'        => 'required|string|in:active,inactive,suspended',
-            'royalty_percentage' => 'nullable|numeric|min:0',
-            'franchisee_id' => 'required_if:role,outlet_manager|nullable|exists:franchisees,id',
+            'name'                   => 'required|string|max:255',
+            'email'                  => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'phone'                  => 'required_if:role,outlet_manager|nullable|string|max:20',
+            'alternate_phone'        => 'nullable|string|max:20',
+            'role'                   => 'required|string|in:super_admin,admin,franchisee,washer,outlet_manager,customer',
+            'status'                 => 'required_unless:role,outlet_manager|nullable|string|in:active,inactive,suspended',
+            'royalty_percentage'     => 'nullable|numeric|min:0',
+            'franchisee_id'          => 'nullable|exists:franchisees,id',
+            'outlet_owner_name'      => 'required_if:role,outlet_manager|nullable|string|max:255',
+            'outlet_location'        => 'required_if:role,outlet_manager|nullable|string|max:255',
+            'outlet_address'         => 'required_if:role,outlet_manager|nullable|string|max:1000',
+            'outlet_manager_contact' => 'nullable|string|max:20',
+            'agreement_date'         => 'required_if:role,outlet_manager|nullable|date',
+            'launch_date'            => 'required_if:role,outlet_manager|nullable|date',
+            'outlet_status'          => 'required_if:role,outlet_manager|nullable|string|in:upcoming,active,inactive,temporarily_closed',
         ]);
 
+        $isOutletManager = $request->role === 'outlet_manager';
+        $resolvedStatus = $isOutletManager
+            ? ($request->outlet_status === 'active' ? 'active' : 'inactive')
+            : $request->status;
+
+        $resolvedFranchiseeId = $isOutletManager
+            ? ($request->filled('franchisee_id') ? $request->franchisee_id : $user->franchisee_id)
+            : null;
+
         $user->update([
-            'name'          => $request->name,
-            'email'         => $request->email,
-            'phone'         => $request->phone,
-            'role'          => $request->role,
-            'franchisee_id' => $request->role === 'outlet_manager' ? $request->franchisee_id : null,
-            'status'        => $request->status,
+            'name'                   => $request->name,
+            'email'                  => $request->email,
+            'phone'                  => $request->phone,
+            'alternate_phone'        => $isOutletManager ? $request->alternate_phone : null,
+            'role'                   => $request->role,
+            'franchisee_id'          => $resolvedFranchiseeId,
+            'outlet_owner_name'      => $isOutletManager ? $request->outlet_owner_name : null,
+            'outlet_location'        => $isOutletManager ? $request->outlet_location : null,
+            'outlet_address'         => $isOutletManager ? $request->outlet_address : null,
+            'outlet_manager_contact' => $isOutletManager ? $request->outlet_manager_contact : null,
+            'agreement_date'         => $isOutletManager ? $request->agreement_date : null,
+            'launch_date'            => $isOutletManager ? $request->launch_date : null,
+            'outlet_status'          => $isOutletManager ? $request->outlet_status : null,
+            'status'                 => $resolvedStatus,
         ]);
 
         if ($request->role === 'franchisee' && $user->franchisee) {
@@ -161,6 +217,26 @@ class AdminController extends Controller
                 'royalty_percentage' => $request->input('royalty_percentage', $user->franchisee->royalty_percentage),
                 'status'             => in_array($request->status, ['active', 'inactive', 'suspended']) ? $request->status : $user->franchisee->status,
             ]);
+        } elseif ($isOutletManager) {
+            $outletCenterStatus = $request->outlet_status === 'active' ? 'active' : 'inactive';
+            if ($user->franchisee) {
+                $user->franchisee->update([
+                    'center_name' => $request->outlet_location,
+                    'address'     => $request->outlet_address,
+                    'city'        => $request->outlet_location,
+                    'status'      => $outletCenterStatus,
+                ]);
+            } elseif (!$user->franchisee_id && $request->filled('outlet_location')) {
+                $franchisee = Franchisee::create([
+                    'user_id'            => $user->id,
+                    'center_name'        => $request->outlet_location,
+                    'address'            => $request->outlet_address,
+                    'city'               => $request->outlet_location,
+                    'royalty_percentage' => 0.0,
+                    'status'             => $outletCenterStatus,
+                ]);
+                $user->update(['franchisee_id' => $franchisee->id]);
+            }
         } elseif ($request->role === 'washer') {
             Washer::updateOrCreate(
                 ['user_id' => $user->id],
@@ -532,7 +608,10 @@ class AdminController extends Controller
 
     public function getFranchisees()
     {
-        $franchisees = Franchisee::with('user:id,name,email,phone,status')
+        $franchisees = Franchisee::whereHas('user', function ($q) {
+                $q->where('role', 'franchisee');
+            })
+            ->with('user:id,name,email,phone,status')
             ->withCount(['bookings as total_orders', 'bookings as completed_orders' => function($q) {
                 $q->where('status', 'completed');
             }])

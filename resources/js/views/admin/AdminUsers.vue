@@ -51,8 +51,8 @@
                 <span v-if="u.role === 'franchisee' && u.franchisee" class="text-secondary" style="font-size: 0.85rem; font-weight: 500;">
                   🏡 {{ u.franchisee.center_name }}
                 </span>
-                <span v-else-if="u.role === 'outlet_manager' && u.assigned_franchisee" class="text-secondary" style="font-size: 0.85rem; font-weight: 500;">
-                  🏪 {{ u.assigned_franchisee.center_name }}
+                <span v-else-if="u.role === 'outlet_manager' && (u.assigned_franchisee || u.outlet_location)" class="text-secondary" style="font-size: 0.85rem; font-weight: 500;">
+                  🏪 {{ u.assigned_franchisee?.center_name || u.outlet_location }}
                 </span>
                 <span v-else-if="u.role === 'outlet_manager'" class="badge badge-amber" style="font-size: 0.75rem;">
                   Unassigned
@@ -66,7 +66,10 @@
                 <span v-else class="text-muted" style="font-size: 0.8rem;">-</span>
               </td>
               <td>
-                <span class="badge" :class="u.status === 'active' ? 'badge-emerald' : (u.status === 'inactive' ? 'badge-amber' : 'badge-rose')">
+                <span v-if="u.role === 'outlet_manager' && u.outlet_status" class="badge" :class="outletStatusBadge(u.outlet_status)">
+                  {{ formatOutletStatus(u.outlet_status) }}
+                </span>
+                <span v-else class="badge" :class="u.status === 'active' ? 'badge-emerald' : (u.status === 'inactive' ? 'badge-amber' : 'badge-rose')">
                   {{ u.status }}
                 </span>
               </td>
@@ -122,37 +125,11 @@
 
     <!-- Create / Edit User Modal -->
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
-      <div class="modal-content">
+      <div class="modal-content" :style="form.role === 'outlet_manager' ? 'max-width: 640px; max-height: 90vh; overflow-y: auto;' : ''">
         <h3>{{ isEdit ? 'Update User Details' : 'Generate User Account' }}</h3>
         <div v-if="error" class="alert alert-error">{{ error }}</div>
 
         <form @submit.prevent="saveUser">
-          <div class="grid grid-2 gap-2">
-            <div class="form-group">
-              <label>Full Name</label>
-              <input v-model="form.name" class="form-input" required />
-            </div>
-            <div class="form-group">
-              <label>Email Address</label>
-              <input v-model="form.email" type="email" class="form-input" required />
-            </div>
-          </div>
-
-          <div class="grid grid-2 gap-2">
-            <div class="form-group">
-              <label>Phone Number</label>
-              <input v-model="form.phone" class="form-input" />
-            </div>
-            <div class="form-group">
-              <label>Status</label>
-              <select v-model="form.status" class="form-select" required>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="suspended">Suspended</option>
-              </select>
-            </div>
-          </div>
-
           <div class="form-group">
             <label>Platform Role</label>
             <select v-model="form.role" class="form-select" required>
@@ -165,52 +142,150 @@
             </select>
           </div>
 
-          <!-- Password field (only for creation) -->
-          <div v-if="!isEdit" class="form-group">
-            <label>Security Password</label>
-            <input v-model="form.password" type="password" class="form-input" placeholder="Min 6 characters" required />
-          </div>
-
-          <!-- Center Config details (only if role is washer or outlet_manager) -->
-          <div v-if="form.role === 'washer' || form.role === 'outlet_manager'" style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
-            <h4>🏡 Assign Franchise Center</h4>
-            <div class="form-group" style="margin-top: 0.5rem;">
-              <label>{{ form.role === 'outlet_manager' ? 'Fixed Outlet Wash Location' : 'Franchise Service Center' }}</label>
-              <select v-model="form.franchisee_id" class="form-select" :required="form.role === 'outlet_manager'">
-                <option v-if="form.role === 'washer'" :value="null">-- Unassigned --</option>
-                <option v-if="form.role === 'outlet_manager'" :value="null" disabled>-- Select Fixed Location --</option>
-                <option v-for="c in centers" :key="c.id" :value="c.id">
-                  {{ c.center_name }} ({{ c.city }})
-                </option>
-              </select>
-              <small v-if="form.role === 'outlet_manager'" class="text-muted">
-                This location will be fixed for the outlet manager and cannot be changed from the outlet panel.
-              </small>
-            </div>
-          </div>
-
-          <!-- Center Config details (only if role is franchisee) -->
-          <div v-if="form.role === 'franchisee'" style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
-            <h4>🏡 Center Configuration</h4>
-            <div class="form-group" style="margin-top: 0.5rem;">
-              <label>Center Name</label>
-              <input v-model="form.center_name" class="form-input" required />
-            </div>
+          <!-- Outlet Manager specific fields -->
+          <template v-if="form.role === 'outlet_manager'">
             <div class="grid grid-2 gap-2">
               <div class="form-group">
-                <label>City Location</label>
-                <input v-model="form.city" class="form-input" required />
+                <label>Outlet Owner Name *</label>
+                <input v-model="form.outlet_owner_name" class="form-input" required />
               </div>
               <div class="form-group">
-                <label>Royalty Amount (₹)</label>
-                <input v-model="form.royalty_percentage" type="number" min="0" step="1" placeholder="e.g. 100" class="form-input" required />
+                <label>Outlet Location *</label>
+                <input v-model="form.outlet_location" class="form-input" required />
               </div>
             </div>
+
             <div class="form-group">
-              <label>Center Street Address</label>
-              <input v-model="form.address" class="form-input" required />
+              <label>Outlet Address *</label>
+              <input v-model="form.outlet_address" class="form-input" required />
             </div>
-          </div>
+
+            <div class="grid grid-2 gap-2">
+              <div class="form-group">
+                <label>Registered Mobile Number *</label>
+                <input v-model="form.phone" type="tel" class="form-input" required />
+              </div>
+              <div class="form-group">
+                <label>Alternate Mobile Number</label>
+                <input v-model="form.alternate_phone" type="tel" class="form-input" />
+              </div>
+            </div>
+
+            <div class="grid grid-2 gap-2">
+              <div class="form-group">
+                <label>Email Address *</label>
+                <input v-model="form.email" type="email" class="form-input" required />
+              </div>
+              <div class="form-group">
+                <label>Outlet Manager Name *</label>
+                <input v-model="form.name" class="form-input" required />
+              </div>
+            </div>
+
+            <div class="grid grid-2 gap-2">
+              <div class="form-group">
+                <label>Outlet Manager Contact</label>
+                <input v-model="form.outlet_manager_contact" type="tel" class="form-input" />
+              </div>
+              <div class="form-group">
+                <label>Outlet Status *</label>
+                <select v-model="form.outlet_status" class="form-select" required>
+                  <option value="upcoming">Upcoming</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="temporarily_closed">Temporarily Closed</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-2 gap-2">
+              <div class="form-group">
+                <label>Agreement Date *</label>
+                <input v-model="form.agreement_date" type="date" class="form-input" required />
+              </div>
+              <div class="form-group">
+                <label>Launch Date *</label>
+                <input v-model="form.launch_date" type="date" class="form-input" required />
+              </div>
+            </div>
+
+            <div v-if="!isEdit" class="form-group">
+              <label>Password *</label>
+              <input v-model="form.password" type="password" class="form-input" placeholder="Min 6 characters" required />
+            </div>
+          </template>
+
+          <!-- Default fields for other roles -->
+          <template v-else>
+            <div class="grid grid-2 gap-2">
+              <div class="form-group">
+                <label>Full Name</label>
+                <input v-model="form.name" class="form-input" required />
+              </div>
+              <div class="form-group">
+                <label>Email Address</label>
+                <input v-model="form.email" type="email" class="form-input" required />
+              </div>
+            </div>
+
+            <div class="grid grid-2 gap-2">
+              <div class="form-group">
+                <label>Phone Number</label>
+                <input v-model="form.phone" class="form-input" />
+              </div>
+              <div class="form-group">
+                <label>Status</label>
+                <select v-model="form.status" class="form-select" required>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Password field (only for creation) -->
+            <div v-if="!isEdit" class="form-group">
+              <label>Security Password</label>
+              <input v-model="form.password" type="password" class="form-input" placeholder="Min 6 characters" required />
+            </div>
+
+            <!-- Center Config details (only if role is washer) -->
+            <div v-if="form.role === 'washer'" style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
+              <h4>🏡 Assign Franchise Center</h4>
+              <div class="form-group" style="margin-top: 0.5rem;">
+                <label>Franchise Service Center</label>
+                <select v-model="form.franchisee_id" class="form-select">
+                  <option :value="null">-- Unassigned --</option>
+                  <option v-for="c in centers" :key="c.id" :value="c.id">
+                    {{ c.center_name }} ({{ c.city }})
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Center Config details (only if role is franchisee) -->
+            <div v-if="form.role === 'franchisee'" style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
+              <h4>🏡 Center Configuration</h4>
+              <div class="form-group" style="margin-top: 0.5rem;">
+                <label>Center Name</label>
+                <input v-model="form.center_name" class="form-input" required />
+              </div>
+              <div class="grid grid-2 gap-2">
+                <div class="form-group">
+                  <label>City Location</label>
+                  <input v-model="form.city" class="form-input" required />
+                </div>
+                <div class="form-group">
+                  <label>Royalty Amount (₹)</label>
+                  <input v-model="form.royalty_percentage" type="number" min="0" step="1" placeholder="e.g. 100" class="form-input" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Center Street Address</label>
+                <input v-model="form.address" class="form-input" required />
+              </div>
+            </div>
+          </template>
 
           <div class="flex gap-2" style="margin-top: 1.5rem;">
             <button type="submit" class="btn btn-primary" :disabled="submitting">
@@ -300,10 +375,18 @@ export default {
         name: '',
         email: '',
         phone: '',
+        alternate_phone: '',
         password: '',
         role: 'customer',
         status: 'active',
         franchisee_id: null,
+        outlet_owner_name: '',
+        outlet_location: '',
+        outlet_address: '',
+        outlet_manager_contact: '',
+        agreement_date: '',
+        launch_date: '',
+        outlet_status: 'active',
         center_name: '',
         city: '',
         address: '',
@@ -339,6 +422,12 @@ export default {
     formatRole(r) {
       return r.toUpperCase().replace('_', ' ');
     },
+    outletStatusBadge(s) {
+      return { active: 'badge-emerald', upcoming: 'badge-cyan', inactive: 'badge-amber', temporarily_closed: 'badge-rose' }[s] || 'badge-cyan';
+    },
+    formatOutletStatus(s) {
+      return { upcoming: 'Upcoming', active: 'Active', inactive: 'Inactive', temporarily_closed: 'Temporarily Closed' }[s] || s;
+    },
     async loadUsers() {
       try {
         const [uRes, cRes] = await Promise.all([
@@ -360,10 +449,18 @@ export default {
         name: '',
         email: '',
         phone: '',
+        alternate_phone: '',
         password: '',
         role: 'customer',
         status: 'active',
         franchisee_id: null,
+        outlet_owner_name: '',
+        outlet_location: '',
+        outlet_address: '',
+        outlet_manager_contact: '',
+        agreement_date: '',
+        launch_date: '',
+        outlet_status: 'active',
         center_name: 'Superwash Hub',
         city: 'Mumbai',
         address: 'Bandra Linking Road',
@@ -379,9 +476,17 @@ export default {
         name: u.name,
         email: u.email,
         phone: u.phone || '',
+        alternate_phone: u.alternate_phone || '',
         role: u.role,
         status: u.status,
         franchisee_id: u.role === 'outlet_manager' ? (u.franchisee_id || null) : (u.washer?.franchisee_id || null),
+        outlet_owner_name: u.outlet_owner_name || '',
+        outlet_location: u.outlet_location || u.assigned_franchisee?.center_name || '',
+        outlet_address: u.outlet_address || u.assigned_franchisee?.address || '',
+        outlet_manager_contact: u.outlet_manager_contact || '',
+        agreement_date: u.agreement_date ? String(u.agreement_date).slice(0, 10) : '',
+        launch_date: u.launch_date ? String(u.launch_date).slice(0, 10) : '',
+        outlet_status: u.outlet_status || (u.status === 'active' ? 'active' : 'inactive'),
         center_name: u.franchisee?.center_name || '',
         city: u.franchisee?.city || '',
         address: u.franchisee?.address || '',
@@ -405,7 +510,12 @@ export default {
         this.showModal = false;
         this.loadUsers();
       } catch (e) {
-        this.error = e.response?.data?.message || 'Failed to save user account.';
+        const errors = e.response?.data?.errors;
+        if (errors) {
+          this.error = Object.values(errors).flat()[0];
+        } else {
+          this.error = e.response?.data?.message || 'Failed to save user account.';
+        }
       }
       this.submitting = false;
     },
