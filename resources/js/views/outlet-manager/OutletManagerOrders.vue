@@ -231,11 +231,33 @@
 
         <form @submit.prevent="createOrder">
           <div class="form-group">
-            <label>Select Customer</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+              <label style="margin-bottom: 0;">Select Customer</label>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                style="font-size: 0.75rem; padding: 0.15rem 0.5rem; color: var(--accent-cyan);"
+                @click="showAddCustomer = !showAddCustomer"
+              >
+                {{ showAddCustomer ? 'Cancel New Customer' : '+ New Walk-in Customer' }}
+              </button>
+            </div>
             <select v-model="createForm.customer_id" class="form-select" required @change="onCustomerChange">
               <option value="">-- Choose Customer --</option>
               <option v-for="u in customers" :key="u.id" :value="u.id">{{ u.name }} ({{ u.phone || u.email }})</option>
             </select>
+
+            <!-- Inline Quick Add Customer -->
+            <div v-if="showAddCustomer" style="margin-top: 0.65rem; padding: 0.75rem; border: 1px dashed var(--border-color); border-radius: 8px; background: var(--bg-secondary);">
+              <div class="grid grid-3 gap-2">
+                <input v-model="newCustomerForm.name" type="text" class="form-input" placeholder="Customer Name *" />
+                <input v-model="newCustomerForm.phone" type="tel" class="form-input" placeholder="Phone *" />
+                <input v-model="newCustomerForm.email" type="email" class="form-input" placeholder="Email *" />
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" style="margin-top: 0.5rem;" :disabled="addingCustomer" @click="saveNewCustomer">
+                {{ addingCustomer ? 'Creating...' : 'Save Customer' }}
+              </button>
+            </div>
           </div>
 
           <div class="form-group">
@@ -477,6 +499,13 @@ export default {
       },
 
       showCreateModal: false,
+      showAddCustomer: false,
+      addingCustomer: false,
+      newCustomerForm: {
+        name: '',
+        phone: '',
+        email: '',
+      },
       showAddVehicle: false,
       addingVehicle: false,
       newVehicleForm: {
@@ -664,6 +693,8 @@ export default {
       }
     },
     openCreateModal() {
+      this.showAddCustomer = false;
+      this.newCustomerForm = { name: '', phone: '', email: '' };
       this.showAddVehicle = false;
       this.newVehicleForm = { vehicle_type: 'hatchback', make_model: '', plate_number: '' };
       this.createForm = {
@@ -692,6 +723,25 @@ export default {
     onPackageChange() {
       const pkg = this.outletServices.find(p => Number(p.id) === Number(this.createForm.package_id));
       this.createForm.total_price = pkg ? pkg.price : 0;
+    },
+    async saveNewCustomer() {
+      if (!this.newCustomerForm.name.trim() || !this.newCustomerForm.phone.trim() || !this.newCustomerForm.email.trim()) {
+        Swal.fire('Missing Info', 'Please enter customer name, phone, and email.', 'warning');
+        return;
+      }
+      this.addingCustomer = true;
+      try {
+        const { data } = await axios.post('/api/outlet-manager/customers', this.newCustomerForm);
+        this.customers = [data.customer, ...this.customers];
+        this.createForm.customer_id = data.customer.id;
+        this.onCustomerChange();
+        this.showAddCustomer = false;
+        this.newCustomerForm = { name: '', phone: '', email: '' };
+      } catch (e) {
+        Swal.fire('Error', e.response?.data?.message || 'Failed to create customer.', 'error');
+      } finally {
+        this.addingCustomer = false;
+      }
     },
     async saveNewVehicle() {
       if (!this.createForm.customer_id || !this.newVehicleForm.make_model.trim()) {

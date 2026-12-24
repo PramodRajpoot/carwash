@@ -67,7 +67,7 @@ router.beforeEach((to, from, next) => {
             const dashMap = {
                 customer: 'customer-dashboard',
                 washer: 'washer-dashboard',
-                outlet_manager: 'outlet-manager-orders',
+                outlet_manager: 'outlet-manager-dashboard',
                 franchisee: 'franchisee-dashboard',
                 admin: 'admin-dashboard',
                 super_admin: 'superadmin-dashboard',

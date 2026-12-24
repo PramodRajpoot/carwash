@@ -439,16 +439,50 @@ Route::middleware('auth:sanctum')->group(function () {
     // ── Outlet Manager Panel ─────────────────────────────────────────────
 
     Route::prefix('outlet-manager')->middleware('outlet_manager')->group(function () {
+        Route::get('/dashboard',                         [OutletManagerController::class, 'dashboard']);
         Route::get('/services',                          [OutletManagerController::class, 'getServices']);
         Route::get('/centers',                           [OutletManagerController::class, 'getCenters']);
         Route::get('/washers',                           [OutletManagerController::class, 'getWashers']);
+
+        // Customer Management
         Route::get('/customers',                         [OutletManagerController::class, 'getCustomers']);
+        Route::post('/customers',                        [OutletManagerController::class, 'createCustomer']);
+        Route::get('/customers/{id}',                    [OutletManagerController::class, 'getCustomerDetails']);
+        Route::put('/customers/{id}',                    [OutletManagerController::class, 'updateCustomer']);
         Route::post('/customers/{id}/vehicles',          [OutletManagerController::class, 'addCustomerVehicle']);
+
+        // Booking Management
         Route::get('/orders',                            [OutletManagerController::class, 'getOrders']);
         Route::post('/orders',                           [OutletManagerController::class, 'createOrder']);
         Route::post('/orders/assign',                    [OutletManagerController::class, 'assignOrders']);
         Route::put('/orders/{id}/status',                [OutletManagerController::class, 'updateStatus']);
         Route::get('/orders/{id}/invoice',               [OutletManagerController::class, 'downloadInvoice']);
+
+        // Expense Management
+        Route::get('/expenses',                          [OutletManagerController::class, 'getExpenses']);
+        Route::post('/expenses',                         [OutletManagerController::class, 'addExpense']);
+        Route::put('/expenses/{id}',                     [OutletManagerController::class, 'updateExpense']);
+        Route::delete('/expenses/{id}',                  [OutletManagerController::class, 'deleteExpense']);
+
+        // Inventory Management
+        Route::get('/inventory',                         [OutletManagerController::class, 'getInventory']);
+        Route::post('/inventory',                        [OutletManagerController::class, 'addInventoryItem']);
+        Route::put('/inventory/{id}',                    [OutletManagerController::class, 'updateInventoryItem']);
+        Route::post('/inventory/{id}/adjust',            [OutletManagerController::class, 'adjustInventoryStock']);
+        Route::delete('/inventory/{id}',                 [OutletManagerController::class, 'deleteInventoryItem']);
+
+        // Staff Management
+        Route::get('/staff',                             [OutletManagerController::class, 'getStaff']);
+        Route::post('/staff',                            [OutletManagerController::class, 'addStaff']);
+        Route::put('/staff/{id}',                        [OutletManagerController::class, 'updateStaff']);
+        Route::delete('/staff/{id}',                     [OutletManagerController::class, 'deleteStaff']);
+
+        // Reports (Custom Filter)
+        Route::get('/reports',                           [OutletManagerController::class, 'getReports']);
+
+        // Billing Management
+        Route::get('/billing',                           [OutletManagerController::class, 'getBilling']);
+        Route::post('/billing/{id}/collect',             [OutletManagerController::class, 'collectBillPayment']);
     });
 });
 

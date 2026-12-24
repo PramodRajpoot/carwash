@@ -51,7 +51,14 @@ import WasherDashboard from '@/views/washer/WasherDashboard.vue';
 import WasherTasks from '@/views/washer/WasherTasks.vue';
 
 // Outlet Manager Views
+import OutletManagerDashboard from '@/views/outlet-manager/OutletManagerDashboard.vue';
 import OutletManagerOrders from '@/views/outlet-manager/OutletManagerOrders.vue';
+import OutletManagerCustomers from '@/views/outlet-manager/OutletManagerCustomers.vue';
+import OutletManagerExpenses from '@/views/outlet-manager/OutletManagerExpenses.vue';
+import OutletManagerInventory from '@/views/outlet-manager/OutletManagerInventory.vue';
+import OutletManagerStaff from '@/views/outlet-manager/OutletManagerStaff.vue';
+import OutletManagerReports from '@/views/outlet-manager/OutletManagerReports.vue';
+import OutletManagerBilling from '@/views/outlet-manager/OutletManagerBilling.vue';
 
 // Admin Views
 import AdminDashboard from '@/views/admin/AdminDashboard.vue';
@@ -243,7 +250,14 @@ export const routes = [
         component: DashboardLayout,
         meta: { requiresAuth: true, role: 'outlet_manager' },
         children: [
-            { path: '', name: 'outlet-manager-orders', component: OutletManagerOrders },
+            { path: '', name: 'outlet-manager-dashboard', component: OutletManagerDashboard },
+            { path: 'bookings', name: 'outlet-manager-orders', component: OutletManagerOrders },
+            { path: 'customers', name: 'outlet-manager-customers', component: OutletManagerCustomers },
+            { path: 'expenses', name: 'outlet-manager-expenses', component: OutletManagerExpenses },
+            { path: 'inventory', name: 'outlet-manager-inventory', component: OutletManagerInventory },
+            { path: 'staff', name: 'outlet-manager-staff', component: OutletManagerStaff },
+            { path: 'reports', name: 'outlet-manager-reports', component: OutletManagerReports },
+            { path: 'billing', name: 'outlet-manager-billing', component: OutletManagerBilling },
             { path: 'profile', name: 'outlet-manager-profile', component: CustomerProfile },
         ],
     },

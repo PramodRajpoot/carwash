@@ -36,7 +36,14 @@
 
         <!-- Outlet Manager Sidebar -->
         <template v-else-if="role === 'outlet_manager'">
-          <li><router-link to="/outlet-panel"><span class="nav-icon">🏪</span> Outlet Washes</router-link></li>
+          <li><router-link to="/outlet-panel" exact><span class="nav-icon">📊</span> Dashboard</router-link></li>
+          <li><router-link to="/outlet-panel/bookings"><span class="nav-icon">📋</span> Booking Management</router-link></li>
+          <li><router-link to="/outlet-panel/customers"><span class="nav-icon">🤝</span> Customer Management</router-link></li>
+          <li><router-link to="/outlet-panel/expenses"><span class="nav-icon">💰</span> Expense Management</router-link></li>
+          <li><router-link to="/outlet-panel/inventory"><span class="nav-icon">📦</span> Inventory Management</router-link></li>
+          <li><router-link to="/outlet-panel/staff"><span class="nav-icon">👥</span> Staff Management</router-link></li>
+          <li><router-link to="/outlet-panel/reports"><span class="nav-icon">📈</span> Reports</router-link></li>
+          <li><router-link to="/outlet-panel/billing"><span class="nav-icon">🧾</span> Billing Management</router-link></li>
         </template>
 
         <!-- Franchisee Sidebar -->
@@ -196,7 +203,15 @@ export default {
         'customer-offers': 'Offers & Coupons', 'customer-support': 'Help & Support', 'customer-notifications': 'Notifications',
         'customer-wishlist': 'Wishlist', 'customer-profile': 'My Profile',
         'washer-dashboard': 'Washer Station', 'washer-tasks': 'Assigned Tasks', 'washer-profile': 'My Profile',
-        'outlet-manager-orders': 'Outlet Wash Management', 'outlet-manager-profile': 'My Profile',
+        'outlet-manager-dashboard': 'Outlet Partners Dashboard',
+        'outlet-manager-orders': 'Booking Management',
+        'outlet-manager-customers': 'Customer Management',
+        'outlet-manager-expenses': 'Expense Management',
+        'outlet-manager-inventory': 'Inventory Management',
+        'outlet-manager-staff': 'Staff Management',
+        'outlet-manager-reports': 'Outlet Reports',
+        'outlet-manager-billing': 'Billing Management',
+        'outlet-manager-profile': 'My Profile',
         'franchisee-dashboard': 'Dashboard', 'franchisee-orders': 'Booking Management', 'franchisee-washers': 'Our Washer Team', 'franchisee-slots': 'Slots Management',
         'franchisee-expenses': 'Expenses',
         'franchisee-reports': 'Reports', 'franchisee-royalty': 'Royalty Management', 'franchisee-subscriptions': 'Subscriptions',

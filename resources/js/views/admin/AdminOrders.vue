@@ -2,7 +2,9 @@
   <div>
     <div style="margin-bottom: 1.5rem;">
       <h3>Global Service Bookings</h3>
-      <p class="text-muted" style="font-size: 0.85rem;">View all active cleaning appointments, reassign centers, and handle rescheduling requests.</p>
+      <p class="text-muted" style="font-size: 0.85rem;">
+        {{ isSuperAdmin ? 'View all active cleaning appointments, reassign centers, and handle rescheduling requests.' : 'View all active cleaning appointments (including outlet bookings) and download invoices.' }}
+      </p>
     </div>
 
     <div v-if="loading" class="text-center text-muted" style="padding: 3rem;">
@@ -187,17 +189,17 @@
                   <option value="invoice">Download Invoice</option>
                 </select>
 
-                <!-- 4-wash plan: 2 options -> Edit (if not completed) & Download Invoice -->
+                <!-- 4-wash plan: 2 options -> Edit (if super_admin & not completed) & Download Invoice -->
                 <select v-else-if="is4WashPlan(o)" class="form-select" style="padding: 0.25rem; font-size: 0.8rem; width: 130px;" @change="handleAction($event, o)">
                   <option value="">-- Actions --</option>
-                  <option value="edit" v-if="o.status !== 'completed'">Edit</option>
+                  <option value="edit" v-if="isSuperAdmin && o.status !== 'completed'">Edit</option>
                   <option value="invoice">Download Invoice</option>
                 </select>
 
                 <!-- Regular / All other plans -->
                 <select v-else class="form-select" style="padding: 0.25rem; font-size: 0.8rem; width: 130px;" @change="handleAction($event, o)">
                   <option value="">-- Actions --</option>
-                  <option value="edit" v-if="o.status !== 'completed'">Edit</option>
+                  <option value="edit" v-if="isSuperAdmin && o.status !== 'completed'">Edit</option>
                   <option value="invoice">Download Invoice</option>
                 </select>
               </td>
@@ -356,6 +358,7 @@ export default {
   components: { OrderPaymentCell },
   data() {
     return {
+      currentUser: JSON.parse(localStorage.getItem('auth_user') || '{}'),
       orders: [],
       centers: [],
       loading: true,
@@ -383,6 +386,9 @@ export default {
     };
   },
   computed: {
+    isSuperAdmin() {
+      return this.currentUser && this.currentUser.role === 'super_admin';
+    },
     hasFilters() {
       return this.filters.search !== '' ||
         this.filters.status !== '' ||
