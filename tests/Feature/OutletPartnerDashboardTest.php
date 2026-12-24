@@ -303,4 +303,121 @@ class OutletPartnerDashboardTest extends TestCase
         $this->deleteJson("/api/outlet-manager/inventory/{$invId}")->assertOk();
         $this->deleteJson("/api/outlet-manager/expenses/{$expId}")->assertOk();
     }
+
+    public function test_outlet_manager_sees_only_their_own_outlet_customers_not_doorstep_or_other_outlets(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $doorstepCat = ServiceCategory::create([
+            'name'   => 'Carwash',
+            'slug'   => 'carwash-iso-' . uniqid(),
+            'status' => 'active',
+        ]);
+        $doorstepPkg = ServicePackage::create([
+            'category_id'     => $doorstepCat->id,
+            'name'            => 'Doorstep Foam ' . uniqid(),
+            'description'     => 'Doorstep',
+            'vehicle_type'    => 'sedan',
+            'price'           => 400,
+            'frequency_days'  => 1,
+            'max_bookings'    => 1,
+            'is_addon'        => false,
+            'is_subscription' => false,
+        ]);
+
+        // 1. Doorstep customer (no outlet link, doorstep booking on another center + even doorstep booking)
+        $doorstepCustomer = User::create([
+            'name'     => 'Doorstep Only Cust',
+            'email'    => 'doorstep_cust_' . uniqid() . '@carwash.com',
+            'phone'    => '9990001111',
+            'password' => Hash::make('password'),
+            'role'     => 'customer',
+            'status'   => 'active',
+        ]);
+        $doorstepVehicle = Vehicle::create([
+            'customer_id'  => $doorstepCustomer->id,
+            'vehicle_type' => 'sedan',
+            'make_model'   => 'Maruti Ciaz',
+        ]);
+        Booking::create([
+            'customer_id'    => $doorstepCustomer->id,
+            'vehicle_id'     => $doorstepVehicle->id,
+            'package_id'     => $doorstepPkg->id,
+            'franchisee_id'  => $env['otherCenter']->id,
+            'booking_date'   => now()->toDateString(),
+            'slot_time'      => '09:00 AM - 11:00 AM',
+            'total_price'    => 400,
+            'payment_status' => 'paid',
+            'payment_method' => 'online',
+            'status'         => 'completed',
+        ]);
+
+        // 2. Customer belonging to ANOTHER outlet
+        $otherOutletCustomer = User::create([
+            'name'          => 'Other Outlet Cust',
+            'email'         => 'other_outlet_cust_' . uniqid() . '@carwash.com',
+            'phone'         => '9990002222',
+            'password'      => Hash::make('password'),
+            'role'          => 'customer',
+            'franchisee_id' => $env['otherCenter']->id,
+            'status'        => 'active',
+        ]);
+
+        // 3. Customer created by THIS outlet manager
+        $this->actingAs($env['outletManager'], 'sanctum');
+        $ownRes = $this->postJson('/api/outlet-manager/customers', [
+            'name'  => 'My Outlet Cust',
+            'phone' => '9990003333',
+            'email' => 'my_outlet_cust_' . uniqid() . '@carwash.com',
+        ])->assertCreated();
+        $ownCustId = $ownRes->json('customer.id');
+
+        // 4. Existing customer who booked an outlet wash at THIS outlet
+        $visitedCust = User::create([
+            'name'     => 'Visited Outlet Cust',
+            'email'    => 'visited_cust_' . uniqid() . '@carwash.com',
+            'phone'    => '9990004444',
+            'password' => Hash::make('password'),
+            'role'     => 'customer',
+            'status'   => 'active',
+        ]);
+        $visitedVehicle = Vehicle::create([
+            'customer_id'  => $visitedCust->id,
+            'vehicle_type' => 'sedan',
+            'make_model'   => 'Hyundai i20',
+        ]);
+        Booking::create([
+            'customer_id'    => $visitedCust->id,
+            'vehicle_id'     => $visitedVehicle->id,
+            'package_id'     => $env['outletPkg']->id,
+            'franchisee_id'  => $env['center']->id,
+            'booking_date'   => now()->toDateString(),
+            'slot_time'      => '11:00 AM - 01:00 PM',
+            'total_price'    => 1000,
+            'payment_status' => 'paid',
+            'payment_method' => 'manual',
+            'status'         => 'completed',
+        ]);
+
+        $listRes = $this->getJson('/api/outlet-manager/customers')->assertOk();
+        $ids = collect($listRes->json())->pluck('id')->all();
+
+        $this->assertContains($ownCustId, $ids);
+        $this->assertContains($visitedCust->id, $ids);
+        $this->assertNotContains($doorstepCustomer->id, $ids);
+        $this->assertNotContains($otherOutletCustomer->id, $ids);
+
+        // Viewing or updating doorstep / other outlet customer must be forbidden (403)
+        $this->getJson("/api/outlet-manager/customers/{$doorstepCustomer->id}")->assertStatus(403);
+        $this->getJson("/api/outlet-manager/customers/{$otherOutletCustomer->id}")->assertStatus(403);
+        $this->putJson("/api/outlet-manager/customers/{$doorstepCustomer->id}", [
+            'name'  => 'Hacked',
+            'phone' => '1234567890',
+            'email' => $doorstepCustomer->email,
+        ])->assertStatus(403);
+        $this->postJson("/api/outlet-manager/customers/{$doorstepCustomer->id}/vehicles", [
+            'vehicle_type' => 'sedan',
+            'make_model'   => 'Test Car',
+        ])->assertStatus(403);
+    }
 }

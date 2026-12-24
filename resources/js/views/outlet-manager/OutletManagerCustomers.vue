@@ -3,7 +3,7 @@
     <div class="flex justify-between items-center" style="margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
       <div>
         <h3>Outlet Customer Management</h3>
-        <p class="text-muted" style="font-size: 0.85rem;">Register walk-in customers, manage vehicles, and view outlet service history.</p>
+        <p class="text-muted" style="font-size: 0.85rem;">Manage customers, vehicles, and service history exclusively for your outlet.</p>
       </div>
       <button class="btn btn-primary btn-sm" @click="openAddModal">+ Add Customer</button>
     </div>
@@ -11,12 +11,8 @@
     <!-- Filters -->
     <div class="glass-card" style="margin-bottom: 1.25rem; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
       <div style="flex: 1; min-width: 240px;">
-        <input v-model="search" class="form-input" placeholder="Search by name, phone, email, or plate number..." />
+        <input v-model="search" class="form-input" placeholder="Search your outlet customers by name, phone, email, or plate number..." />
       </div>
-      <select v-model="scopeFilter" class="form-select" style="width: 220px;">
-        <option value="all">All Registered Customers</option>
-        <option value="outlet">Customers with Outlet Visits</option>
-      </select>
     </div>
 
     <div v-if="loading" class="text-center text-muted" style="padding: 3rem;">Loading customers...</div>
@@ -225,7 +221,6 @@ export default {
       customers: [],
       loading: true,
       search: '',
-      scopeFilter: 'all',
       currentPage: 1,
       itemsPerPage: 10,
       showFormModal: false,
@@ -255,7 +250,6 @@ export default {
     filteredCustomers() {
       const s = this.search.trim().toLowerCase();
       return (this.customers || []).filter(c => {
-        if (this.scopeFilter === 'outlet' && Number(c.outlet_bookings_count || 0) === 0) return false;
         if (!s) return true;
         const vehicleMatch = (c.vehicles || []).some(
           v => (v.make_model || '').toLowerCase().includes(s) || (v.plate_number || '').toLowerCase().includes(s)
@@ -278,7 +272,6 @@ export default {
   },
   watch: {
     search() { this.currentPage = 1; },
-    scopeFilter() { this.currentPage = 1; },
   },
   methods: {
     async loadCustomers() {

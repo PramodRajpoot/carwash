@@ -109,40 +109,71 @@ class OutletManagerController extends Controller
     }
 
     /**
-     * List active customers with their vehicles and outlet booking metrics.
+     * Determine whether a customer belongs to this outlet (created by it or booked an outlet wash here).
+     */
+    protected function customerBelongsToOutlet(User $customer, ?int $franchiseeId): bool
+    {
+        if (!$franchiseeId) {
+            return false;
+        }
+
+        if ((int) $customer->franchisee_id === $franchiseeId) {
+            return true;
+        }
+
+        return $this->scopeOutletBookings(Booking::confirmedOrder())
+            ->where('franchisee_id', $franchiseeId)
+            ->where('customer_id', $customer->id)
+            ->exists();
+    }
+
+    /**
+     * List active customers belonging strictly to this outlet (created here or booked an outlet wash here).
      */
     public function getCustomers(Request $request)
     {
         $franchiseeId = $this->fixedFranchiseeId($request);
+        if (!$franchiseeId) {
+            return response()->json([]);
+        }
 
         $customers = User::where('role', 'customer')
             ->where('status', 'active')
+            ->where(function ($query) use ($franchiseeId) {
+                $query->where('franchisee_id', $franchiseeId)
+                    ->orWhereHas('bookings', function ($b) use ($franchiseeId) {
+                        $this->scopeOutletBookings($b)
+                            ->where('franchisee_id', $franchiseeId)
+                            ->confirmedOrder();
+                    });
+            })
             ->with('vehicles')
             ->withCount(['bookings as outlet_bookings_count' => function ($q) use ($franchiseeId) {
-                if ($franchiseeId) {
-                    $q->where('franchisee_id', $franchiseeId)->confirmedOrder();
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
+                $this->scopeOutletBookings($q)
+                    ->where('franchisee_id', $franchiseeId)
+                    ->confirmedOrder();
             }])
             ->withSum(['bookings as outlet_total_spent' => function ($q) use ($franchiseeId) {
-                if ($franchiseeId) {
-                    $q->where('franchisee_id', $franchiseeId)->whereNotIn('status', ['cancelled']);
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
+                $this->scopeOutletBookings($q)
+                    ->where('franchisee_id', $franchiseeId)
+                    ->whereNotIn('status', ['cancelled']);
             }], 'total_price')
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone', 'address', 'status', 'created_at']);
+            ->get(['id', 'name', 'email', 'phone', 'address', 'franchisee_id', 'status', 'created_at']);
 
         return response()->json($customers);
     }
 
     /**
-     * Create a walk-in or outlet customer (with optional initial vehicle).
+     * Create a walk-in or outlet customer scoped to this outlet (with optional initial vehicle).
      */
     public function createCustomer(Request $request)
     {
+        $franchiseeId = $this->requireFixedFranchisee($request);
+        if (!is_int($franchiseeId)) {
+            return $franchiseeId;
+        }
+
         $request->validate([
             'name'         => 'required|string|max:255',
             'phone'        => 'required|string|max:20',
@@ -153,15 +184,16 @@ class OutletManagerController extends Controller
             'plate_number' => 'nullable|string|max:40',
         ]);
 
-        $customer = DB::transaction(function () use ($request) {
+        $customer = DB::transaction(function () use ($request, $franchiseeId) {
             $user = User::create([
-                'name'     => trim($request->name),
-                'email'    => strtolower(trim($request->email)),
-                'phone'    => trim($request->phone),
-                'address'  => $request->filled('address') ? trim($request->address) : null,
-                'password' => Hash::make(Str::random(12)),
-                'role'     => 'customer',
-                'status'   => 'active',
+                'name'          => trim($request->name),
+                'email'         => strtolower(trim($request->email)),
+                'phone'         => trim($request->phone),
+                'address'       => $request->filled('address') ? trim($request->address) : null,
+                'password'      => Hash::make(Str::random(12)),
+                'role'          => 'customer',
+                'franchisee_id' => $franchiseeId,
+                'status'        => 'active',
             ]);
 
             if ($request->filled('make_model')) {
@@ -191,17 +223,22 @@ class OutletManagerController extends Controller
         $franchiseeId = $this->fixedFranchiseeId($request);
         $customer = User::where('role', 'customer')
             ->with('vehicles')
-            ->findOrFail($id, ['id', 'name', 'email', 'phone', 'address', 'status', 'created_at']);
+            ->findOrFail($id, ['id', 'name', 'email', 'phone', 'address', 'franchisee_id', 'status', 'created_at']);
 
-        $bookings = $franchiseeId
-            ? $this->scopeOutletBookings(Booking::confirmedOrder())
-                ->where('franchisee_id', $franchiseeId)
-                ->where('customer_id', $customer->id)
-                ->with(['vehicle', 'package', 'washer.user'])
-                ->orderBy('booking_date', 'desc')
-                ->orderBy('id', 'desc')
-                ->get()
-            : collect();
+        if (!$this->customerBelongsToOutlet($customer, $franchiseeId)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'This customer does not belong to your outlet.',
+            ], 403);
+        }
+
+        $bookings = $this->scopeOutletBookings(Booking::confirmedOrder())
+            ->where('franchisee_id', $franchiseeId)
+            ->where('customer_id', $customer->id)
+            ->with(['vehicle', 'package', 'washer.user'])
+            ->orderBy('booking_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
 
         return response()->json([
             'customer' => $customer,
@@ -210,11 +247,23 @@ class OutletManagerController extends Controller
     }
 
     /**
-     * Update basic contact info for a customer.
+     * Update basic contact info for a customer belonging to this outlet.
      */
     public function updateCustomer(Request $request, $id)
     {
+        $franchiseeId = $this->requireFixedFranchisee($request);
+        if (!is_int($franchiseeId)) {
+            return $franchiseeId;
+        }
+
         $customer = User::where('role', 'customer')->findOrFail($id);
+
+        if (!$this->customerBelongsToOutlet($customer, $franchiseeId)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'This customer does not belong to your outlet.',
+            ], 403);
+        }
 
         $request->validate([
             'name'    => 'required|string|max:255',
@@ -238,11 +287,19 @@ class OutletManagerController extends Controller
     }
 
     /**
-     * Add a vehicle for a customer if they don't have one yet.
+     * Add a vehicle for a customer belonging to this outlet.
      */
     public function addCustomerVehicle(Request $request, $customerId)
     {
+        $franchiseeId = $this->fixedFranchiseeId($request);
         $customer = User::where('role', 'customer')->findOrFail($customerId);
+
+        if (!$this->customerBelongsToOutlet($customer, $franchiseeId)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'This customer does not belong to your outlet.',
+            ], 403);
+        }
 
         $request->validate([
             'vehicle_type' => 'required|string|max:50',
@@ -688,7 +745,17 @@ class OutletManagerController extends Controller
             ->whereNotIn('id', OutletStaff::where('franchisee_id', $franchiseeId)->whereNotNull('washer_id')->pluck('washer_id'))
             ->count();
 
-        $outletCustomersCount = (clone $baseBookings)->distinct('customer_id')->count('customer_id');
+        $outletCustomersCount = User::where('role', 'customer')
+            ->where('status', 'active')
+            ->where(function ($query) use ($franchiseeId) {
+                $query->where('franchisee_id', $franchiseeId)
+                    ->orWhereHas('bookings', function ($b) use ($franchiseeId) {
+                        $this->scopeOutletBookings($b)
+                            ->where('franchisee_id', $franchiseeId)
+                            ->confirmedOrder();
+                    });
+            })
+            ->count();
 
         $recentBookings = (clone $baseBookings)
             ->with(['customer:id,name,phone', 'vehicle', 'package', 'washer.user'])
